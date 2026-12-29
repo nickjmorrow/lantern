@@ -17,9 +17,6 @@ jobs:
     name: scripts/check
     runs-on: macos-latest
     timeout-minutes: 30
-    env:
-      LIFE_MCP_SERVER: ${{ github.workspace }}/life-mcp/server
-      LIFE_MCP_HUE: ${{ github.workspace }}/life-mcp/hue
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # The service imports life-mcp's hue/ folder and runs with its locked Python environment.
@@ -28,6 +25,11 @@ jobs:
           repository: nickjmorrow/life-mcp
           ref: 757231c5fc524ea8a01f339de9bdaf2323f970ca
           path: life-mcp
+      # Moved out of the workspace so this repo's formatters and linters don't read life-mcp's files.
+      - run: |
+          mv life-mcp "$RUNNER_TEMP/life-mcp"
+          echo "LIFE_MCP_SERVER=$RUNNER_TEMP/life-mcp/server" >> "$GITHUB_ENV"
+          echo "LIFE_MCP_HUE=$RUNNER_TEMP/life-mcp/hue" >> "$GITHUB_ENV"
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
           xcode-version: latest-stable
