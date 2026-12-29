@@ -28,8 +28,6 @@ final class ReorderSession {
 enum ReorderLayout {
     /// Cards one under another.
     case cards
-    /// Rows in one card, with a hairline between them.
-    case rows
     case grid(columns: Int)
 }
 
@@ -46,14 +44,13 @@ struct ReorderHandle {
 
 /// A list in his own order. Press and hold an item to start; drag it by any part, or by its grip; "Done" ends it.
 /// While one is dragged a copy follows the finger and a dashed slot shows where it will land.
-struct ReorderStack<Item: Identifiable, Row: View, Tail: View>: View where Item.ID == String {
+struct ReorderStack<Item: Identifiable, Row: View>: View where Item.ID == String {
     var items: [Item]
     var layout: ReorderLayout
     var session: ReorderSession
     var name: (Item) -> String
     var onMove: ([String]) -> Void
     @ViewBuilder var row: (Item, ReorderHandle) -> Row
-    @ViewBuilder var tail: () -> Tail
 
     /// The order while a drag is under way; nil when the list is as the model has it.
     @State private var order: [String]?
@@ -85,20 +82,16 @@ struct ReorderStack<Item: Identifiable, Row: View, Tail: View>: View where Item.
     private func container(_ shown: [Item]) -> some View {
         switch layout {
         case .cards:
-            VStack(spacing: Space.m) { places(shown, separated: false) }
-        case .rows:
-            VStack(spacing: 0) { places(shown, separated: true) }.cardSurface(.rows)
+            VStack(spacing: Space.s) { places(shown) }
         case let .grid(columns):
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: columns), spacing: Space.s) {
-                places(shown, separated: false)
-                if !session.reordering { tail() }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s, alignment: .top), count: columns), spacing: Space.s) {
+                places(shown)
             }
         }
     }
 
-    private func places(_ shown: [Item], separated: Bool) -> some View {
+    private func places(_ shown: [Item]) -> some View {
         ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-            if separated, index > 0 { RowSeparator() }
             row(item, handle(item, shown))
                 .opacity(lifted == item.id ? 0 : 1)
                 .overlay { if lifted == item.id { slotMark } }
@@ -163,13 +156,6 @@ struct ReorderStack<Item: Identifiable, Row: View, Tail: View>: View where Item.
         lifted = nil
         order = nil
         grab = nil
-    }
-}
-
-extension ReorderStack where Tail == EmptyView {
-    init(items: [Item], layout: ReorderLayout, session: ReorderSession, name: @escaping (Item) -> String, onMove: @escaping ([String]) -> Void,
-         @ViewBuilder row: @escaping (Item, ReorderHandle) -> Row) {
-        self.init(items: items, layout: layout, session: session, name: name, onMove: onMove, row: row) { EmptyView() }
     }
 }
 
@@ -288,5 +274,17 @@ struct ReorderDone: ToolbarContent {
                 .keyboardShortcut(.defaultAction)
                 .accessibilityHint("Leaves reorder mode")
         }
+    }
+}
+
+/// "Done" in the header of a screen that draws its own, where there is no bar for `ReorderDone`.
+struct ReorderDoneButton: View {
+    var session: ReorderSession
+
+    var body: some View {
+        Button("Done") { session.reordering = false }
+            .buttonStyle(.primary(compact: true, capsule: true))
+            .keyboardShortcut(.defaultAction)
+            .accessibilityHint("Leaves reorder mode")
     }
 }

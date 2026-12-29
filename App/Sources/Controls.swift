@@ -38,7 +38,7 @@ struct Swatch: View {
 }
 
 /// Brightness, drawn in the light's own colours: the filled part of the track is what the room is showing.
-/// `tall` is the big bar at the top of a room; otherwise a line with a thumb.
+/// `tall` is the big bar on a room's page; otherwise a slim line. Both take a touch `Target.minimum` high.
 struct GlowSlider: View {
     var value: Int
     var hexes: [String]
@@ -52,27 +52,23 @@ struct GlowSlider: View {
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
+            let travel = width - thumb - inset * 2
+            let x = inset + travel * fraction
             ZStack(alignment: .leading) {
-                trackShape.fill(ThemeColor.field).frame(height: tall ? nil : line)
-                trackShape.fill(Glow.fill(hexes, lit: lit)).frame(height: tall ? nil : line)
-                    .mask(alignment: .leading) { Rectangle().frame(width: tall ? max(thumb, width * fraction) : thumb / 2 + (width - thumb) * fraction) }
-                if tall {
-                    Image(systemName: lit ? "sun.max.fill" : "sun.max")
-                        .foregroundStyle(lit ? ThemeColor.background : ThemeColor.dim)
-                        .padding(.leading, Space.m)
-                        .accessibilityHidden(true)
-                } else {
-                    Circle().fill(lit ? ThemeColor.text : ThemeColor.dim)
-                        .frame(width: thumb, height: thumb)
-                        .offset(x: (width - thumb) * fraction)
-                        .shadow(color: ThemeOverlay.shadowColor, radius: Space.xxs, y: 1)
-                }
+                trackShape.fill(ThemeColor.field).frame(height: track)
+                trackShape.fill(Glow.fill(hexes, lit: lit)).frame(height: track)
+                    .mask(alignment: .leading) { Rectangle().frame(width: x + thumb / 2 + (tall ? inset : 0)) }
+                Circle().fill(lit ? ThemeColor.text : ThemeColor.dim)
+                    .overlay { if !tall { Circle().strokeBorder(ThemeColor.bar, lineWidth: Space.xxs) } }
+                    .frame(width: thumb, height: thumb)
+                    .shadow(color: ThemeOverlay.shadowColor, radius: Space.xxs, y: 1)
+                    .offset(x: x)
             }
             .frame(height: geo.size.height)
             .contentShape(Rectangle())
             .sidewaysDrag { x in onChange(min(100, max(1, Int((x / max(1, width) * 100).rounded())))) }
         }
-        .frame(height: tall ? Target.minimum : thumb + Space.s)
+        .frame(height: Target.minimum)
         .animate(Motion.press, value: lit)
         .accessibilityRepresentation {
             Slider(value: Binding(get: { Double(value) }, set: { onChange(Int($0)) }), in: 1...100, step: 1) { Text(label) }
@@ -80,8 +76,8 @@ struct GlowSlider: View {
     }
 
     private var thumb: CGFloat { tall ? Space.xl : Space.l }
-
-    private var line: CGFloat { Space.xs + Space.xxs }
+    private var track: CGFloat { tall ? Space.xxl : Space.xs + Space.xxs }
+    private var inset: CGFloat { tall ? Space.xs : 0 }
 
     private var trackShape: AnyShape {
         tall ? AnyShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)) : AnyShape(Capsule())
@@ -156,11 +152,11 @@ struct TonePicker: View {
                     warmth = new
                     onPick(LightChange(kelvin: kelvin))
                 }
-                HStack {
+                AdaptiveRow { stacked in
                     Text("Warm")
-                    Spacer()
+                    if !stacked { Spacer() }
                     Text("\(kelvin) K").textRole(.figureSmall).foregroundStyle(ThemeColor.text)
-                    Spacer()
+                    if !stacked { Spacer() }
                     Text("Cool")
                 }
                 .textRole(.caption)

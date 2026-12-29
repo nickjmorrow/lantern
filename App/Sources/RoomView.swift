@@ -10,41 +10,31 @@ struct RoomView: View {
     @State private var session = ReorderSession()
     @Environment(\.dynamicTypeSize) private var textSize
 
-    /// Three scene tiles across; fewer at accessibility text sizes, so a name like "Concentrate" shows in full.
-    private var sceneColumns: Int {
-        if textSize >= .accessibility3 { return 1 }
-        return textSize.isAccessibilitySize ? 2 : 3
-    }
+    /// Two scene tiles across; one at accessibility text sizes, so a name like "Concentrate" shows in full.
+    private var sceneColumns: Int { textSize.isAccessibilitySize ? 1 : 2 }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.m) {
-                StatusNotices()
-                if let home = model.home, let group = home.group(groupID) {
-                    // Kept in place while reordering, so nothing jumps under the finger; only set aside.
-                    Group {
-                        level(group, scene: home.scenes(in: group.id).first(where: \.active))
-                        if group.canColor || group.canTemperature {
-                            tone(group, lights: home.lights(in: group)).cardSurface(.regular)
-                        }
-                    }
+        HeadedScroll(scrollDisabled: session.dragging) {
+            if let group = model.home?.group(groupID) { header(group) }
+        } content: {
+            StatusNotices()
+            if let home = model.home, let group = home.group(groupID) {
+                // Kept in place while reordering, so nothing jumps under the finger; only set aside.
+                level(group, lights: home.lights(in: group), scene: home.scenes(in: group.id).first(where: \.active))
                     .disabled(session.reordering)
                     .opacity(session.reordering ? 0.4 : 1)
-                    scenes(home.scenes(in: group.id), group: group)
-                    lights(home.lights(in: group), group: group)
-                } else if model.home != nil {
-                    EmptyState("This room is gone", systemImage: "questionmark.circle", message: "It was removed from the bridge.")
-                }
+                scenes(home.scenes(in: group.id), group: group)
+                lights(home.lights(in: group), group: group)
+            } else if model.home != nil {
+                EmptyState("This room is gone", systemImage: "questionmark.circle", message: "It was removed from the bridge.")
             }
-            .padding(Space.l)
-            .animate(Motion.standard, value: session.reordering)
         }
-        .scrollDisabled(session.dragging)
-        .screenSurface()
+        .animate(Motion.standard, value: session.reordering)
         .navigationTitle(model.home?.group(groupID)?.name ?? "")
         .toolbar { if session.reordering { ReorderDone(session: session) } }
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(removing: .title) // the header under the bar says it
         #endif
             .confirmationDialog("Delete \(deleting?.name ?? "this scene")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                 Button("Delete scene", role: .destructive) {
@@ -55,37 +45,41 @@ struct RoomView: View {
             }
     }
 
-    private func level(_ group: LightGroup, scene: LightScene?) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(group.on ? "\(group.brightness)%" : "Off").textRole(.figureLarge).foregroundStyle(ThemeColor.text)
-                    Text([scene?.name, group.on ? group.status : nil].compactMap(\.self).joined(separator: " · "))
-                        .textRole(.secondary)
-                        .foregroundStyle(ThemeColor.dim)
-                }
-                Spacer()
-                Switch(group.name, isOn: Binding(get: { group.on }, set: { model.setGroup(group.id, LightChange(on: $0)) }))
+    private func header(_ group: LightGroup) -> some View {
+        ScreenHeader(title: group.name, subtitle: group.status) {
+            Switch(group.name, isOn: Binding(get: { group.on }, set: { model.setGroup(group.id, LightChange(on: $0)) }))
+                .disabled(session.reordering || group.lightIds.isEmpty)
+        }
+    }
+
+    /// Brightness, and white or colour where the room has them, in one card.
+    private func level(_ group: LightGroup, lights: [Light], scene: LightScene?) -> some View {
+        let lead = lights.first(where: \.on) ?? lights.first
+        let tunable = group.canColor || group.canTemperature
+        let showing = group.on ? [tunable ? lead.map { $0.kelvin == nil ? "Colour" : "White" } : nil, scene?.name].compactMap(\.self) : []
+        return VStack(alignment: .leading, spacing: Space.s) {
+            AdaptiveRow { stacked in
+                Text(group.on ? "\(group.brightness)%" : "Off").textRole(.figureLarge).foregroundStyle(ThemeColor.text)
+                if !stacked { Spacer() }
+                Text(showing.joined(separator: " · ")).textRole(.footnote).foregroundStyle(ThemeColor.dim)
             }
             GlowSlider(value: group.brightness, hexes: group.colors, lit: group.on, tall: true, label: "Brightness") {
                 model.setGroup(group.id, LightChange(on: group.on ? nil : true, brightness: $0))
+            }
+            if tunable {
+                TonePicker(canColor: group.canColor, canTemperature: group.canTemperature, kelvinMin: group.kelvinMin, kelvinMax: group.kelvinMax,
+                           hex: lead?.hex, kelvin: lead?.kelvin) { change in
+                    model.setGroup(group.id, group.on ? change : LightChange(on: true).merging(change))
+                }
+                .id(group.id)
             }
         }
         .cardSurface(.regular)
     }
 
-    private func tone(_ group: LightGroup, lights: [Light]) -> some View {
-        let lead = lights.first(where: \.on) ?? lights.first
-        return TonePicker(canColor: group.canColor, canTemperature: group.canTemperature, kelvinMin: group.kelvinMin, kelvinMax: group.kelvinMax,
-                          hex: lead?.hex, kelvin: lead?.kelvin) { change in
-            model.setGroup(group.id, group.on ? change : LightChange(on: true).merging(change))
-        }
-        .id(group.id)
-    }
-
     @ViewBuilder
     private func scenes(_ scenes: [LightScene], group: LightGroup) -> some View {
-        label("Scenes", count: scenes.count)
+        label("Scenes")
         ReorderStack(items: scenes, layout: .grid(columns: sceneColumns), session: session, name: \.name, onMove: { model.reorder(.scenes(groupId: group.id), $0) }) { scene, handle in
             // Scenes are the one list where a hold opens a menu (his pick, 28 Dec); "Reorder" is its first item.
             // Once reordering, a tile lifts almost at once and a tap does nothing.
@@ -93,6 +87,7 @@ struct RoomView: View {
                 SceneTile(name: scene.name, hexes: scene.colors, active: scene.active, reordering: session.reordering)
             }
             .buttonStyle(.pressable)
+            .accessibilityLabel(scene.name)
             .accessibilityAddTraits(scene.active ? .isSelected : [])
             .accessibilityAction(named: "Move earlier") { handle.nudge(-1) }
             .accessibilityAction(named: "Move later") { handle.nudge(1) }
@@ -112,12 +107,12 @@ struct RoomView: View {
                     Button("Delete", systemImage: "trash", role: .destructive) { deleting = scene }
                 }
             }
-        } tail: {
-            Button { model.sheet = .newScene(groupID: group.id) } label: { SceneTile(name: "New scene", hexes: [], active: false, symbol: "plus") }
+        }
+        if !session.reordering {
+            Button { model.sheet = .newScene(groupID: group.id) } label: { NewSceneTile() }
                 .buttonStyle(.pressable)
                 .disabled(group.lightIds.isEmpty)
-        }
-        if session.reordering, !scenes.isEmpty {
+        } else if !scenes.isEmpty {
             Text("Drag a scene to move it.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
         }
     }
@@ -125,61 +120,88 @@ struct RoomView: View {
     @ViewBuilder
     private func lights(_ lights: [Light], group: LightGroup) -> some View {
         if !lights.isEmpty {
-            label("Lights", count: lights.count)
-            ReorderStack(items: lights, layout: .rows, session: session, name: \.name, onMove: { model.reorder(.lights(groupId: group.id), $0) }) { light, handle in
-                LightRow(light: light, handle: handle, reordering: session.reordering)
+            label("Lights")
+            ReorderStack(items: lights, layout: .cards, session: session, name: \.name, onMove: { model.reorder(.lights(groupId: group.id), $0) }) { light, handle in
+                LightCard(light: light, handle: handle, reordering: session.reordering)
             }
         }
     }
 
-    private func label(_ title: String, count: Int) -> some View {
-        ListHeader(title: title, count: count) {
+    private func label(_ title: String) -> some View {
+        ListHeader(title: title) {
             if session.reordering { ReorderingMark() }
         }
     }
 }
 
-/// A scene as a dot of its colours over its name; the one that is on has the accent around it.
+/// A scene: a big orb over its name, its colour glowing in the corner; the one that is on says so and has the accent
+/// around it.
 struct SceneTile: View {
     var name: String
     var hexes: [String]
     var active: Bool
-    var symbol: String?
     var reordering = false
-    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        VStack(spacing: Space.s) {
-            if let symbol {
-                Image(systemName: symbol).textRole(.headline).foregroundStyle(ThemeColor.accent)
-                    .frame(width: Space.xxl, height: Space.xxl)
-                    .background(ThemeColor.field, in: Circle())
-            } else {
-                Circle().fill(Glow.fill(hexes)).frame(width: Space.xxl, height: Space.xxl)
-                    .overlay { if active { Circle().strokeBorder(ThemeColor.accent, lineWidth: Space.xxs).padding(-Space.xs) } }
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(alignment: .center) {
+                Orb(hexes: hexes, size: .scene)
+                Spacer(minLength: Space.xs)
+                if reordering {
+                    Image(systemName: "line.3.horizontal").textRole(.headline).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
+                } else if active {
+                    Chip("On now", tone: .accent, filled: true)
+                }
             }
-            Text(name).textRole(.caption, weight: .semibold).lineLimit(textSize.isAccessibilitySize ? 2 : 1).multilineTextAlignment(.center)
-                .foregroundStyle(symbol == nil ? ThemeColor.text : ThemeColor.accent)
+            Text(name).textRole(.callout, weight: .medium).multilineTextAlignment(.leading).foregroundStyle(ThemeColor.text)
+        }
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .topTrailing) { glow }
+        .background(active ? AnyShapeStyle(ThemeColor.field) : AnyShapeStyle(.clear))
+        .cardSurface(.rows)
+        .overlay {
+            if active { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(ThemeColor.accent, lineWidth: 1) }
+        }
+        .contentShape(Rectangle())
+    }
+
+    /// The scene's colour, soft in the top corner. A gradient, not a blur, which the Mac's drawing doesn't always do.
+    @ViewBuilder
+    private var glow: some View {
+        if let color = Glow.colors(hexes).first {
+            let reach = Target.minimum + Space.l
+            Circle().fill(RadialGradient(colors: [color, color.opacity(0)], center: .center, startRadius: 0, endRadius: reach))
+                .frame(width: reach * 2, height: reach * 2)
+                .opacity(0.3)
+                .offset(x: Space.xl, y: -Space.xl)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The full-width tile under the scenes that makes another.
+struct NewSceneTile: View {
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        VStack(spacing: Space.s) {
+            Image(systemName: "plus").textRole(.headline).foregroundStyle(ThemeColor.accent)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .frame(width: Space.xxl, height: Space.xxl)
+                .background(ThemeColor.raised, in: Circle())
+                .accessibilityHidden(true)
+            Text("New scene").textRole(.callout, weight: .medium).foregroundStyle(ThemeColor.text)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, Space.m)
-        .padding(.horizontal, Space.xs)
-        .background(active ? AnyShapeStyle(ThemeColor.raised) : AnyShapeStyle(ThemeColor.card), in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .strokeBorder(active ? AnyShapeStyle(ThemeColor.accent) : AnyShapeStyle(ThemeColor.line), lineWidth: 1)
-        }
-        .overlay(alignment: .topTrailing) {
-            if reordering {
-                Image(systemName: "line.3.horizontal").textRole(.caption).foregroundStyle(ThemeColor.dim).padding(Space.s).accessibilityHidden(true)
-            }
-        }
+        .padding(.vertical, Space.l)
+        .background(ThemeColor.field, in: shape)
+        .overlay { shape.strokeBorder(ThemeColor.line, style: StrokeStyle(lineWidth: 1, dash: [Space.xs, Space.xs])) }
         .contentShape(Rectangle())
     }
 }
 
-/// A light in a room: a switch and a brightness line. Its swatch opens white and colour.
-struct LightRow: View {
+/// A light on its own card: an orb, a switch and, when it is on, a slim dimmer. Its name opens white and colour.
+struct LightCard: View {
     @Environment(AppModel.self) private var model
     var light: Light
     /// In a room's list, where it can be reordered; nil on the light's own sheet.
@@ -187,40 +209,53 @@ struct LightRow: View {
     var reordering = false
 
     var body: some View {
-        ListRowFrame {
-            VStack(spacing: Space.s) {
-                AdaptiveRow(spacing: Space.m) { stacked in
-                    Button { if !reordering { model.sheet = .light(light.id) } } label: {
-                        AdaptiveRow(spacing: Space.m) { _ in
-                            Swatch(hexes: [light.hex], lit: light.on && light.reachable, round: true)
-                            VStack(alignment: .leading, spacing: Space.xxs) {
-                                Text(light.name).textRole(.body).foregroundStyle(ThemeColor.text)
-                                if !light.reachable { Text("Not reachable").textRole(.caption).foregroundStyle(ThemeColor.warning) }
-                            }
-                            .multilineTextAlignment(.leading)
-                            if !stacked { Spacer(minLength: 0) }
+        VStack(alignment: .leading, spacing: 0) {
+            AdaptiveRow(spacing: Space.m) { stacked in
+                Button { if !reordering { model.sheet = .light(light.id) } } label: {
+                    AdaptiveRow(spacing: Space.m) { _ in
+                        Orb(hexes: [light.hex], lit: lit, size: .light)
+                        VStack(alignment: .leading, spacing: Space.xxs) {
+                            Text(light.name).textRole(.callout, weight: .medium).foregroundStyle(light.on ? ThemeColor.text : ThemeColor.dim)
+                            if !light.reachable { Text("Not reachable").textRole(.caption).foregroundStyle(ThemeColor.warning) }
                         }
-                        .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
-                        .contentShape(Rectangle())
+                        .multilineTextAlignment(.leading)
+                        if !stacked { Spacer(minLength: 0) }
                     }
-                    .buttonStyle(.pressable)
-                    .accessibilityHint(reordering ? "" : "Opens white and colour")
-                    if reordering, let handle {
-                        ReorderGrip(handle: handle)
-                    } else {
+                    .frame(maxWidth: stacked ? .infinity : nil, minHeight: Target.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint(reordering ? "" : "Opens white and colour")
+                if reordering, let handle {
+                    ReorderGrip(handle: handle)
+                } else {
+                    HStack(spacing: Space.m) {
+                        if light.canDim || !light.on {
+                            Text(light.on ? "\(light.brightness)%" : "Off").textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
+                        }
+                        if stacked { Spacer(minLength: 0) }
                         Switch(light.name, isOn: Binding(get: { light.on }, set: { model.setLight(light.id, LightChange(on: $0)) }))
                     }
                 }
-                .reorderHold(handle)
-                if light.canDim, !reordering {
-                    GlowSlider(value: light.brightness, hexes: [light.hex], lit: light.on, label: "\(light.name) brightness") {
-                        model.setLight(light.id, LightChange(on: light.on ? nil : true, brightness: $0))
-                    }
+            }
+            .reorderHold(handle)
+            if dimmer {
+                GlowSlider(value: light.brightness, hexes: [light.hex], lit: true, label: "\(light.name) brightness") {
+                    model.setLight(light.id, LightChange(brightness: $0))
                 }
+                .padding(.top, -Space.xs)
             }
         }
+        .padding(.horizontal, Space.m)
+        .padding(.top, Space.xs)
+        .padding(.bottom, dimmer ? 0 : Space.xs)
+        .background { if !light.on { Rectangle().fill(ThemeColor.background).opacity(0.5) } }
+        .cardSurface(.rows)
         .disabled(!light.reachable && !reordering)
     }
+
+    private var lit: Bool { light.on && light.reachable }
+    private var dimmer: Bool { light.canDim && light.on && !reordering }
 }
 
 /// One light on its own: brightness, and white or colour where it has them.
@@ -234,7 +269,7 @@ struct LightView: View {
             VStack(alignment: .leading, spacing: Space.m) {
                 StatusNotices()
                 if let light = model.home?.light(lightID) {
-                    RowGroup { LightRow(light: light) }
+                    LightCard(light: light)
                     if light.canColor || light.canTemperature {
                         TonePicker(canColor: light.canColor, canTemperature: light.canTemperature, kelvinMin: light.kelvinMin, kelvinMax: light.kelvinMax,
                                    hex: light.hex, kelvin: light.kelvin) { change in

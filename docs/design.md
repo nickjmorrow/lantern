@@ -52,6 +52,11 @@ a browser marks as cross-site are refused; logs carry ids and error kinds, never
   and the same finger can drag on; a copy follows the finger over a dashed slot. The new order is drawn at once and
   held against older states until the server has it. Scenes are the exception on the iPhone: a hold there opens
   their menu (Reorder, Edit, Save how the room looks now, Delete), and once reordering a tile lifts after 0.12 s.
+- Home, a room's page and Automations follow `design/reference/screens.html` (Juice direction A, generation
+  `gen_tI-afeJLYoClUt-j4lRXlD5z`): a header with its own buttons, one card per room, light and automation, a glowing
+  orb in the lights' colours, a fill behind a room's card as far as its brightness, and scenes as two-column tiles. A
+  room or light that is off has no slider on its card. What SharedUI has no component for is in
+  `App/Sources/Cards.swift`.
 - The screens are SharedUI components and tokens on Lantern's own theme in SharedUI (`.lantern`: plum-black and brass in dark, warm paper and bronze in light). The only colours not from the theme are
   the lights' own (data from the bridge, through `RGB(hex:)`).
 - The token is in the Keychain. `ops/provision-device.sh` leaves a one-time `connection.json` the app adopts and

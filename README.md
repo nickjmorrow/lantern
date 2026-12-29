@@ -6,12 +6,12 @@ An iPhone and Mac app for Philips Hue lights, with a small self-hosted service t
 Bridge. It covers what the Hue app is used for day to day (rooms, scenes, schedules) in its own design, on the local
 network or over Tailscale, never through Philips' cloud. The Hue app stays for bridge setup and firmware updates.
 
-<img src="design/shots/lantern-first-version.jpg" width="720" alt="Lantern on iPhone, showing a made-up home">
+<img src="design/shots/lantern.jpg" width="720" alt="Lantern on iPhone, showing a made-up home">
 
 ## What it does
 
-- **Rooms and zones**: each one a card drawn in the colours its lights show now, with a switch, a brightness slider
-  (1 to 100) and All off for the whole home.
+- **Rooms and zones**: each one a card drawn in the colours its lights show now, with a switch and, when it is on, a
+  brightness slider (1 to 100). All off for the whole home.
 - **Colour and white**: a room or a single light takes a colour or a white temperature from a strip of tones.
 - **Scenes**: switch one on, make one from picked colours or from how the room looks now, edit and delete. An edit
   sends only the lights that changed, so a scene made in the Hue app keeps what Lantern doesn't draw (an effect on a

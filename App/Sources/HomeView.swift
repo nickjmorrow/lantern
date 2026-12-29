@@ -8,50 +8,58 @@ struct HomeView: View {
     @State private var session = ReorderSession()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.m) {
-                StatusNotices()
-                if let home = model.home {
-                    if home.groups.isEmpty {
-                        EmptyState("No rooms yet", systemImage: "lightbulb", message: "Rooms are made when the bridge is set up.")
-                    }
-                    section("Rooms", home.rooms, list: .rooms)
-                    section("Zones", home.zones, list: .zones)
-                } else if model.link == .connecting {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl)
+        HeadedScroll(scrollDisabled: session.dragging) {
+            header
+        } content: {
+            StatusNotices()
+            if let home = model.home {
+                if home.groups.isEmpty {
+                    EmptyState("No rooms yet", systemImage: "lightbulb", message: "Rooms are made when the bridge is set up.")
                 }
+                section("Rooms", home.rooms, list: .rooms)
+                section("Zones", home.zones, list: .zones)
+            } else if model.link == .connecting {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl)
             }
-            .padding(Space.l)
-            .animate(Motion.standard, value: session.reordering)
         }
-        .scrollDisabled(session.dragging)
-        .screenSurface()
+        .animate(Motion.standard, value: session.reordering)
         .navigationTitle("Home")
-        .toolbar {
+        #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+        #endif
+            .onDisappear { session.reordering = false }
+    }
+
+    private var header: some View {
+        ScreenHeader(title: "Home") {
             if session.reordering {
-                ReorderDone(session: session)
+                ReorderDoneButton(session: session)
             } else {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("All off", systemImage: "power") { Task { await model.perform("all off") { try await $0.allOff() } } }
-                        .disabled(model.home?.groups.contains(where: \.on) != true)
-                }
-                ToolbarItem(placement: .secondaryAction) {
-                    Button("Server", systemImage: "gearshape") { model.sheet = .settings }
-                }
+                Button { model.sheet = .settings } label: { RoundMark(symbol: "gearshape") }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Server")
+                allOff
             }
         }
-        .onDisappear { session.reordering = false }
+    }
+
+    private var allOff: some View {
+        let anyOn = model.home?.groups.contains(where: \.on) == true
+        return Button { Task { await model.perform("all off") { try await $0.allOff() } } } label: {
+            Chip("All off", tone: .accent).outlined()
+                .frame(minWidth: Target.minimum, minHeight: Target.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .disabled(!anyOn)
+        .opacity(anyOn ? 1 : 0.45)
     }
 
     @ViewBuilder
     private func section(_ title: String, _ groups: [LightGroup], list: OrderList) -> some View {
         if !groups.isEmpty {
             ListHeader(title: title) {
-                if session.reordering {
-                    ReorderingMark()
-                } else {
-                    Text("\(groups.count(where: \.on)) on").textRole(.caption).foregroundStyle(ThemeColor.dim)
-                }
+                if session.reordering { ReorderingMark() }
             }
             ReorderStack(items: groups, layout: .cards, session: session, name: \.name, onMove: { model.reorder(list, $0) }) { group, handle in
                 GroupCard(group: group, handle: handle, reordering: session.reordering)
@@ -60,7 +68,8 @@ struct HomeView: View {
     }
 }
 
-/// One room or zone: its colours, a switch and a brightness line. The name opens the room.
+/// One room or zone: an orb in its colours, a switch and, when it is on, a slim dimmer, over a fill as far as the
+/// brightness. The name opens the room.
 struct GroupCard: View {
     @Environment(AppModel.self) private var model
     var group: LightGroup
@@ -69,44 +78,49 @@ struct GroupCard: View {
     var reordering = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        VStack(alignment: .leading, spacing: 0) {
             AdaptiveRow(spacing: Space.m) { stacked in
                 Button { if !reordering { model.path = [group.id] } } label: {
                     AdaptiveRow(spacing: Space.m) { _ in
-                        Swatch(hexes: group.colors, lit: group.on)
+                        Orb(hexes: group.colors, lit: group.on)
                         VStack(alignment: .leading, spacing: Space.xxs) {
-                            Text(group.name).textRole(.headline).foregroundStyle(ThemeColor.text)
-                            Text(group.status).textRole(.secondary).foregroundStyle(ThemeColor.dim)
+                            Text(group.name).textRole(.callout, weight: .medium).foregroundStyle(group.on ? ThemeColor.text : ThemeColor.dim)
+                            Text(group.status).textRole(.footnote).foregroundStyle(ThemeColor.dim)
                         }
                         .multilineTextAlignment(.leading)
                         if !stacked { Spacer(minLength: 0) }
                     }
-                    .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
+                    .frame(maxWidth: stacked ? .infinity : nil, minHeight: Target.minimum, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
                 if reordering {
                     ReorderGrip(handle: handle)
                 } else {
-                    Switch(group.name, isOn: Binding(get: { group.on }, set: { model.setGroup(group.id, LightChange(on: $0)) }))
-                        .disabled(group.lightIds.isEmpty)
+                    HStack(spacing: Space.m) {
+                        Text(group.on ? "\(group.brightness)%" : "Off")
+                            .textRole(.figureFootnote)
+                            .foregroundStyle(group.on ? ThemeColor.text : ThemeColor.dim)
+                        if stacked { Spacer(minLength: 0) }
+                        Switch(group.name, isOn: Binding(get: { group.on }, set: { model.setGroup(group.id, LightChange(on: $0)) }))
+                            .disabled(group.lightIds.isEmpty)
+                    }
                 }
             }
             .reorderHold(handle) // not on the slider: a finger resting on it is about to dim, not to reorder
-            if !reordering { level }
+            if dimmer {
+                GlowSlider(value: group.brightness, hexes: group.colors, lit: true, label: "\(group.name) brightness") {
+                    model.setGroup(group.id, LightChange(brightness: $0))
+                }
+                .padding(.top, -Space.xs)
+            }
         }
-        .cardSurface(.regular)
+        .padding(.horizontal, Space.m)
+        .padding(.top, Space.s)
+        .padding(.bottom, dimmer ? 0 : Space.s)
+        .roomFill(group.colors, fraction: Double(group.brightness) / 100, on: group.on)
+        .cardSurface(.rows)
     }
 
-    private var level: some View {
-        HStack(spacing: Space.m) {
-            GlowSlider(value: group.brightness, hexes: group.colors, lit: group.on, label: "\(group.name) brightness") {
-                model.setGroup(group.id, LightChange(on: group.on ? nil : true, brightness: $0))
-            }
-            Text(group.on ? "\(group.brightness)%" : "Off")
-                .textRole(.figureSecondary)
-                .foregroundStyle(group.on ? ThemeColor.text : ThemeColor.dim)
-                .frame(minWidth: Target.minimum, alignment: .trailing)
-        }
-    }
+    private var dimmer: Bool { group.on && !reordering }
 }

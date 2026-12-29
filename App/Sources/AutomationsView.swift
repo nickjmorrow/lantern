@@ -12,59 +12,68 @@ struct AutomationsView: View {
     ]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.m) {
-                StatusNotices()
-                if let home = model.home {
-                    if home.automations.isEmpty {
-                        EmptyState("Nothing runs by itself yet", systemImage: "clock", message: "Add a schedule, a wake-up, a wind-down or a timer.")
-                    }
-                    ForEach(Self.sections, id: \.title) { section in
-                        let items = home.automations.filter { section.kinds.contains($0.kind) }
-                        if !items.isEmpty {
-                            ListHeader(title: section.title, count: items.count) {
-                                if session.reordering { ReorderingMark() }
-                            }
-                            ReorderStack(items: items, layout: .rows, session: session, name: \.name, onMove: { model.reorderAutomations($0) }) { item, handle in
-                                AutomationRow(item: item, handle: handle, reordering: session.reordering)
-                            }
+        HeadedScroll(scrollDisabled: session.dragging) {
+            header
+        } content: {
+            StatusNotices()
+            if let home = model.home {
+                if home.automations.isEmpty {
+                    EmptyState("Nothing runs by itself yet", systemImage: "clock", message: "Add a schedule, a wake-up, a wind-down or a timer.")
+                }
+                ForEach(Self.sections, id: \.title) { section in
+                    let items = home.automations.filter { section.kinds.contains($0.kind) }
+                    if !items.isEmpty {
+                        ListHeader(title: section.title) {
+                            if session.reordering { ReorderingMark() }
+                        }
+                        ReorderStack(items: items, layout: .cards, session: session, name: \.name, onMove: { model.reorderAutomations($0) }) { item, handle in
+                            AutomationRow(item: item, handle: handle, reordering: session.reordering)
                         }
                     }
-                } else if model.link == .connecting {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl)
                 }
+            } else if model.link == .connecting {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, Space.xxl)
             }
-            .padding(Space.l)
-            .animate(Motion.standard, value: session.reordering)
         }
-        .scrollDisabled(session.dragging)
-        .screenSurface()
+        .animate(Motion.standard, value: session.reordering)
         .navigationTitle("Automations")
-        .onDisappear { session.reordering = false }
-        .toolbar {
+        #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+        #endif
+            .onDisappear { session.reordering = false }
+    }
+
+    private var header: some View {
+        ScreenHeader(title: "Automations") {
             if session.reordering {
-                ReorderDone(session: session)
+                ReorderDoneButton(session: session)
             } else {
                 add
             }
         }
     }
 
-    private var add: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-                Menu("Add", systemImage: "plus") {
-                    ForEach(AutomationKind.creatable, id: \.self) { kind in
-                        Button(kind.label, systemImage: kind.symbol) {
-                            guard let first = model.home?.rooms.first ?? model.home?.groups.first else { return }
-                            model.sheet = .automation(AutomationDraft(kind: kind, groupId: first.id), id: nil)
-                        }
-                    }
+    private var add: some View {
+        Menu {
+            ForEach(AutomationKind.creatable, id: \.self) { kind in
+                Button(kind.label, systemImage: kind.symbol) {
+                    guard let first = model.home?.rooms.first ?? model.home?.groups.first else { return }
+                    model.sheet = .automation(AutomationDraft(kind: kind, groupId: first.id), id: nil)
                 }
-                .disabled(model.home?.groups.isEmpty != false)
+            }
+        } label: {
+            RoundMark(symbol: "plus")
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(model.home?.groups.isEmpty != false)
+        .accessibilityLabel("Add")
     }
 }
 
+/// One automation on its own card: an orb in the colour of what it does, its name, one line about it and a switch.
 struct AutomationRow: View {
     @Environment(AppModel.self) private var model
     var item: Automation
@@ -72,39 +81,76 @@ struct AutomationRow: View {
     var reordering = false
 
     var body: some View {
-        ListRowFrame {
-            AdaptiveRow(spacing: Space.m) { stacked in
-                Button(action: edit) {
-                    AdaptiveRow(spacing: Space.m) { _ in
-                        IconTile(systemImage: item.kind.symbol, tone: item.enabled ? .accent : .neutral)
-                        VStack(alignment: .leading, spacing: Space.xxs) {
-                            Text(item.name).textRole(.headline).foregroundStyle(ThemeColor.text)
-                                .multilineTextAlignment(.leading)
-                            Text(detail).textRole(.secondary).foregroundStyle(ThemeColor.dim)
-                                .multilineTextAlignment(.leading)
-                        }
-                        if !stacked { Spacer(minLength: 0) }
+        AdaptiveRow(spacing: Space.m) { stacked in
+            Button(action: edit) {
+                AdaptiveRow(spacing: Space.m) { _ in
+                    Orb(hexes: hexes, lit: item.enabled && !hexes.isEmpty, size: .light)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(item.name).textRole(.callout, weight: .medium).foregroundStyle(item.enabled ? ThemeColor.text : ThemeColor.dim)
+                        Text(detail).textRole(.footnote).foregroundStyle(ThemeColor.dim)
                     }
-                    .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .multilineTextAlignment(.leading)
+                    if !stacked { Spacer(minLength: 0) }
                 }
-                .buttonStyle(.pressable)
-                .disabled(!item.editable)
-                .accessibilityHint(item.editable && !reordering ? "Opens it for editing" : "")
-                if reordering {
-                    ReorderGrip(handle: handle)
-                } else {
-                    Switch(item.name, isOn: Binding(get: { item.enabled }, set: { on in Task { await model.setAutomation(item.id, enabled: on) } }))
-                }
+                .frame(maxWidth: stacked ? .infinity : nil, minHeight: Target.minimum, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .reorderHold(handle)
+            .buttonStyle(.pressable)
+            .disabled(!item.editable)
+            .accessibilityHint(item.editable && !reordering ? "Opens it for editing" : "")
+            if reordering {
+                ReorderGrip(handle: handle)
+            } else {
+                Switch(item.name, isOn: Binding(get: { item.enabled }, set: { on in Task { await model.setAutomation(item.id, enabled: on) } }))
+            }
+        }
+        .reorderHold(handle)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .background { if !item.enabled { Rectangle().fill(ThemeColor.background).opacity(0.5) } }
+        .cardSurface(.rows)
+    }
+
+    /// The orb's colour, by kind: a timer amber, a wake-up gold, a wind-down orange, and a schedule the colours of
+    /// the scene it switches on (dull when it only switches off).
+    private var hexes: [String] {
+        switch item.kind {
+        case .timer: [LightColor.hex(kelvin: 2600)]
+        case .wakeUp: [LightColor.hex(kelvin: 3200)]
+        case .goToSleep: [LightColor.hex(kelvin: 2000)]
+        case .schedule: model.home?.scenes.first { $0.id == item.sceneId }?.colors ?? []
+        case .other: []
         }
     }
 
-    /// A timer's length isn't in the bridge's own description of it.
+    /// "Living room to Read · 07:00 · Weekdays". One the app can't read as a whole keeps the bridge's own words.
     private var detail: String {
-        guard item.kind == .timer, let minutes = item.minutes else { return item.summary }
-        return "\(item.summary) · \(minutes) min"
+        guard item.kind != .other, let group = model.home?.group(item.groupId) else { return item.summary }
+        var target = group.name
+        if item.kind == .schedule || item.kind == .timer {
+            if let scene = model.home?.scenes.first(where: { $0.id == item.sceneId }) {
+                target += " to \(scene.name)"
+            } else if item.turnsOff {
+                target += " off"
+            }
+        }
+        // A timer's length isn't in the bridge's own description of it, and what is left of it isn't known.
+        if item.kind == .timer { return [target, item.minutes.map { "\($0) min" }].compactMap(\.self).joined(separator: Self.between) }
+        let when = item.at.map { $0.type == "time" ? String(format: "%02d:%02d", $0.hour, $0.minute) : $0.type.capitalized }
+        return [target, when, days].compactMap(\.self).joined(separator: Self.between)
+    }
+
+    /// The dot stays with the part before it when the line wraps.
+    private static let between = "\u{00A0}· "
+
+    private var days: String {
+        let all = AutomationDraft.allDays
+        let chosen = all.filter(item.days.contains)
+        if chosen.isEmpty { return "Once" }
+        if chosen == all { return "Every day" }
+        if chosen == Array(all.prefix(5)) { return "Weekdays" }
+        if chosen == Array(all.suffix(2)) { return "Weekends" }
+        return chosen.map { $0.prefix(3).capitalized }.joined(separator: ", ")
     }
 
     private func edit() { if reordering { return }; model.sheet = .automation(AutomationDraft(editing: item), id: item.id) }

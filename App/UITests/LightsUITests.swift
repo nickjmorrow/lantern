@@ -86,14 +86,17 @@ final class LightsUITests: XCTestCase {
     }
 
     func testScrollingOverASliderLeavesTheLightsAlone() throws {
-        let slider = app.sliders["Bedroom brightness"]
+        let slider = app.sliders["Studio brightness"]
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
-        XCTAssertEqual(try group("Bedroom")["on"] as? Bool, false)
-        // A scroll that starts on an off room's slider must move the page, not switch the room on.
-        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: -4)))
+        // An off room's card has no slider.
+        XCTAssertFalse(app.sliders["Bedroom brightness"].exists)
+        let was = try XCTUnwrap(group("Studio")["brightness"] as? Int)
+        // A scroll that starts on a slider, away from where its thumb is, must move the page, not dim the room.
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: -4)))
         Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertEqual(try group("Bedroom")["on"] as? Bool, false)
+        XCTAssertEqual(try group("Studio")["brightness"] as? Int, was)
+        XCTAssertEqual(try group("Studio")["on"] as? Bool, true)
     }
 
     func testAllOff() throws {
