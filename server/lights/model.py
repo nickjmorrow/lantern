@@ -52,8 +52,18 @@ def _swatches(colours: list[str]) -> list[str]:
     return list(dict.fromkeys(colours))[:MAX_SWATCHES]
 
 
-def group_view(home: Home, group, lights: dict[str, dict]) -> dict:
-    members = [lights[i] for i in group.lights if i in lights]
+Order = dict[str, list[str]]
+LAST = 1_000_000
+
+
+def _rank(order: Order | None, name: str) -> dict[str, int]:
+    return {item: place for place, item in enumerate((order or {}).get(name, []))}
+
+
+def group_view(home: Home, group, lights: dict[str, dict], order: Order | None = None) -> dict:
+    place = _rank(order, f"lights:{group.id}")
+    # sorted() is stable: lights with no place of their own keep the bridge's order, after the placed ones.
+    members = sorted((lights[i] for i in group.lights if i in lights), key=lambda m: place.get(m["id"], LAST))
     grouped = home.grouped.get(group.grouped_light, {})
     tunable = [m for m in members if m["canTemperature"]]
     return {
@@ -150,14 +160,16 @@ def automation_view(home: Home, inst: dict) -> dict:
     }
 
 
-def state_view(home: Home, revision: int, online: bool) -> dict:
-    """What changes from moment to moment: every light and group, and which scenes are on."""
+def state_view(home: Home, revision: int, online: bool, order: Order | None = None) -> dict:
+    """What changes from moment to moment: every light and group, and which scenes are on. Groups come in his order
+    (rooms, then zones), and so do each group's lights."""
     lights = {i: light_view(home, i) for i in home.lights}
-    groups = sorted(home.groups.values(), key=lambda g: (g.kind != "room", g.name.lower()))
+    place = {**_rank(order, "rooms"), **_rank(order, "zones")}
+    groups = sorted(home.groups.values(), key=lambda g: (g.kind != "room", place.get(g.id, LAST), g.name.lower()))
     return {
         "revision": revision,
         "bridgeOnline": online,
-        "groups": [group_view(home, g, lights) for g in groups],
+        "groups": [group_view(home, g, lights, order) for g in groups],
         "lights": sorted(lights.values(), key=lambda v: v["name"].lower()),
         "activeSceneIds": sorted(
             s["id"] for s in home.scenes.values() if s.get("status", {}).get("active", "inactive") != "inactive"
@@ -165,16 +177,20 @@ def state_view(home: Home, revision: int, online: bool) -> dict:
     }
 
 
-def home_view(home: Home, revision: int, online: bool) -> dict:
-    """Everything: the state plus the scenes and automations, which change rarely."""
+def home_view(home: Home, revision: int, online: bool, order: Order | None = None) -> dict:
+    """Everything: the state plus the scenes and automations, which change rarely. Each room's scenes and the
+    automations come in his order; anything he hasn't placed follows by name."""
+    scene_place = {gid: _rank(order, f"scenes:{gid}") for gid in home.groups}
+    automation_place = _rank(order, "automations")
     return {
-        **state_view(home, revision, online),
+        **state_view(home, revision, online, order),
         "scenes": sorted(
             (scene_view(s) for s in home.scenes.values() if s["group"]["rid"] in home.groups),
-            key=lambda v: v["name"].lower(),
+            key=lambda v: (scene_place[v["groupId"]].get(v["id"], LAST), v["name"].lower()),
         ),
         "automations": sorted(
-            (automation_view(home, a) for a in home.automations.values()), key=lambda v: v["name"].lower()
+            (automation_view(home, a) for a in home.automations.values()),
+            key=lambda v: (automation_place.get(v["id"], LAST), v["name"].lower()),
         ),
         "sunset": (home.sunset or "")[:5] or None,
     }

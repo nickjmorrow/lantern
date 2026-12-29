@@ -119,6 +119,13 @@ public struct LightsAPI: Sendable {
         let _: Done = try await call("DELETE", "api/automations/\(id)", body: Empty())
     }
 
+    private struct OrderBody: Encodable { var list: String; var ids: [String] }
+
+    /// Keeps a list's order on the server, which then tells every open app.
+    public func setOrder(_ list: OrderList, _ ids: [String]) async throws {
+        let _: Done = try await call("PUT", "api/order", body: OrderBody(list: list.key, ids: ids))
+    }
+
     /// The home, then every change, until the connection drops (which throws).
     public func events() -> AsyncThrowingStream<ServerEvent, Error> {
         AsyncThrowingStream { continuation in

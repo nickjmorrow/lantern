@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator, Callable
 
 import httpx
 
-from . import model
+from . import model, order
 from .lifehue import (
     DAYS,
     SCRIPTS,
@@ -78,8 +78,11 @@ def _days(days) -> list[str]:
 
 
 class Lights:
-    def __init__(self, bridge: Bridge):
+    def __init__(self, bridge: Bridge, order_store: order.OrderStore | None = None):
         self.bridge = bridge
+        self.order = order_store or order.OrderStore()
+        if self.order.problem:
+            log("order-unreadable", error=self.order.problem)
         self.resources: dict[str, dict] = {}
         self.home = build_home([])
         self.revision = 0  # goes up on every change
@@ -162,10 +165,24 @@ class Lights:
             delay = min(delay * 2, RETRY_MAX_S)
 
     def home_view(self) -> dict:
-        return model.home_view(self.home, self.revision, self.online)
+        return model.home_view(self.home, self.revision, self.online, self.order.lists)
 
     def state_view(self) -> dict:
-        return model.state_view(self.home, self.revision, self.online)
+        return model.state_view(self.home, self.revision, self.online, self.order.lists)
+
+    # ── His order ────────────────────────────────────────────────────────
+
+    def set_order(self, name, ids) -> None:
+        """Keep the order of one list (order.parse says which lists there are) and tell every app."""
+        _kind, group_id = order.parse(name)
+        if group_id is not None:
+            self._group(group_id)
+        try:
+            self.order.set(name, order.clean(ids))
+        except order.OrderNotSaved as e:
+            log("order-not-saved", error=str(e))
+            raise HueError("The order couldn't be saved on the server.") from e
+        self._changed(structural=True)
 
     # ── Finding things ───────────────────────────────────────────────────
 

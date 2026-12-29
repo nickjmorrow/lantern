@@ -244,3 +244,41 @@ class DroppedOnce: URLProtocol, @unchecked Sendable {
     try await api.setGroup("kitchen", LightChange(on: false))
     #expect(DroppedOnce.seen == 2)
 }
+
+@Test func aMovedRowLandsWhereItWasDropped() {
+    let ids = ["a", "b", "c", "d"]
+    #expect(Ordering.moved(ids, from: [0], to: 3) == ["b", "c", "a", "d"])
+    #expect(Ordering.moved(ids, from: [3], to: 0) == ["d", "a", "b", "c"])
+    #expect(Ordering.moved(ids, from: [1], to: 1) == ids)
+    #expect(Ordering.moved(ids, from: [0, 2], to: 4) == ["b", "d", "a", "c"])
+    #expect(Ordering.moved(ids, from: [9], to: 99) == ids)
+}
+
+@Test func oneSectionsOrderIsWovenIntoTheWholeList() {
+    let all = ["timer", "wake", "s1", "sleep", "s2", "s3"]
+    #expect(Ordering.weave(["s3", "s1", "s2"], into: all) == ["timer", "wake", "s3", "sleep", "s1", "s2"])
+    #expect(Ordering.weave(["gone", "s2", "s1"], into: ["s1", "x", "s2"]) == ["s2", "x", "s1"])
+}
+
+@Test func aListIsReorderedHereAsTheServerWill() throws {
+    var home = try sampleHome()
+    #expect(home.ids(of: .scenes(groupId: "living")) == ["s-relax", "s-read"])
+    home.reorder(.scenes(groupId: "living"), ["s-read", "s-relax"])
+    #expect(home.scenes.map(\.id) == ["s-read", "s-relax"])
+    home.reorder(.lights(groupId: "living"), ["l-ceiling"])
+    #expect(home.lights(in: home.groups[0]).map(\.name) == ["Ceiling", "Floor lamp"])
+    home.reorder(.automations, ["a2", "a1"])
+    #expect(home.automations.map(\.id) == ["a2", "a1"])
+    home.reorder(.rooms, ["living"])
+    home.reorder(.zones, ["corner"])
+    #expect(home.groups.map(\.id) == ["living", "corner"])
+    #expect(OrderList.lights(groupId: "living").key == "lights:living")
+}
+
+@Test func aNewStateKeepsTheOrderTheServerSends() throws {
+    var home = try sampleHome()
+    var state = home.state
+    state.groups[0].lightIds.reverse()
+    home.apply(state)
+    #expect(home.lights(in: home.groups[0]).map(\.name) == ["Ceiling", "Floor lamp"])
+}

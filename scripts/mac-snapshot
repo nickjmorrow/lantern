@@ -3,7 +3,7 @@
 # `open -g` so it never takes focus), draws its window into a PNG and quits that copy. Uses the made-up home.
 # Usage: scripts/mac-snapshot <out.png> [route, e.g. "room:Living room", automations, "scene:Living room/Relax"]
 # MIDWAY='<shell>' runs three seconds in, with $URL set to the sample server, to show a change made elsewhere
-# arriving; the picture is then taken at nine seconds, not six.
+# arriving; the picture is then taken at nine seconds, not six. LIGHTS_APP_ARGS='-reorder YES' draws reorder mode.
 set -e
 cd "$(dirname "$0")/.."
 OUT=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -22,5 +22,5 @@ trap 'kill $SERVER 2>/dev/null || true; rm -rf "$(dirname "$COPY")"' EXIT
 for _ in 1 2 3 4 5 6 7 8 9 10; do curl -fs "$URL/health" >/dev/null 2>&1 && break; sleep 0.5; done
 rm -f "$OUT"
 if [ -n "${MIDWAY:-}" ]; then (sleep 3; URL=$URL sh -c "$MIDWAY") & fi
-open -g -n -W "$COPY" --args -serverURL "$URL" -route "$ROUTE" -offscreen YES -snapshot "$OUT" -snapshotAfter "${MIDWAY:+9}"
+open -g -n -W "$COPY" --args -serverURL "$URL" -route "$ROUTE" -offscreen YES -snapshot "$OUT" -snapshotAfter "${MIDWAY:+9}" ${LIGHTS_APP_ARGS:-}
 [ -s "$OUT" ] && echo "Snapshot: $OUT" || { echo "No snapshot written"; exit 1; }

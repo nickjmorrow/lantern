@@ -42,10 +42,14 @@ struct SceneEditor: View {
                             if let known = model.home?.light(light.id) { row($light, known) }
                         }
                     }
-                    if scene != nil {
+                    if let scene {
+                        Button("Save how the room looks now", systemImage: "camera") {
+                            Task { if await model.perform("update scene", { try await $0.updateScene(scene.id, saveCurrent: true) }) { dismiss() } }
+                        }
+                        .buttonStyle(.secondary)
+                        .padding(.top, Space.s)
                         Button("Delete scene", role: .destructive) { confirmingDelete = true }
                             .buttonStyle(.secondary)
-                            .padding(.top, Space.s)
                     }
                 }
             }

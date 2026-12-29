@@ -7,26 +7,35 @@ struct RoomView: View {
     @Environment(AppModel.self) private var model
     var groupID: String
     @State private var deleting: LightScene?
+    @State private var session = ReorderSession()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.m) {
                 StatusNotices()
                 if let home = model.home, let group = home.group(groupID) {
-                    level(group, scene: home.scenes(in: group.id).first(where: \.active))
-                    if group.canColor || group.canTemperature {
-                        tone(group, lights: home.lights(in: group)).cardSurface(.regular)
+                    // Kept in place while reordering, so nothing jumps under the finger; only set aside.
+                    Group {
+                        level(group, scene: home.scenes(in: group.id).first(where: \.active))
+                        if group.canColor || group.canTemperature {
+                            tone(group, lights: home.lights(in: group)).cardSurface(.regular)
+                        }
                     }
+                    .disabled(session.reordering)
+                    .opacity(session.reordering ? 0.4 : 1)
                     scenes(home.scenes(in: group.id), group: group)
-                    lights(home.lights(in: group))
+                    lights(home.lights(in: group), group: group)
                 } else if model.home != nil {
                     EmptyState("This room is gone", systemImage: "questionmark.circle", message: "It was removed from the bridge.")
                 }
             }
             .padding(Space.l)
+            .animate(Motion.standard, value: session.reordering)
         }
+        .scrollDisabled(session.dragging)
         .screenSurface()
         .navigationTitle(model.home?.group(groupID)?.name ?? "")
+        .toolbar { if session.reordering { ReorderDone(session: session) } }
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -69,34 +78,58 @@ struct RoomView: View {
 
     @ViewBuilder
     private func scenes(_ scenes: [LightScene], group: LightGroup) -> some View {
-        SectionLabel("Scenes", count: scenes.count).padding(.top, Space.s)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: 3), spacing: Space.s) {
-            ForEach(scenes) { scene in
-                Button { Task { await model.recall(scene) } } label: { SceneTile(name: scene.name, hexes: scene.colors, active: scene.active) }
-                    .buttonStyle(.pressable)
-                    .accessibilityAddTraits(scene.active ? .isSelected : [])
-                    .contextMenu {
-                        Button("Edit", systemImage: "slider.horizontal.3") { model.sheet = .editScene(scene) }
-                        Button("Save how the room looks now", systemImage: "camera") {
-                            Task { await model.perform("update scene") { try await $0.updateScene(scene.id, saveCurrent: true) } }
-                        }
-                        Button("Delete", systemImage: "trash", role: .destructive) { deleting = scene }
-                    }
+        label("Scenes", count: scenes.count)
+        ReorderStack(items: scenes, layout: .grid(columns: 3), session: session, name: \.name, onMove: { model.reorder(.scenes(groupId: group.id), $0) }) { scene, handle in
+            // While reordering a tap opens the scene, which is where a press-and-hold used to lead.
+            Button {
+                if session.justTouched { return }
+                if session.reordering { model.sheet = .editScene(scene) } else { Task { await model.recall(scene) } }
+            } label: {
+                SceneTile(name: scene.name, hexes: scene.colors, active: scene.active, reordering: session.reordering)
             }
+            .buttonStyle(.pressable)
+            .accessibilityAddTraits(scene.active ? .isSelected : [])
+            .accessibilityHint(session.reordering ? "Opens it for editing" : "")
+            .accessibilityAction(named: "Edit") { model.sheet = .editScene(scene) }
+            .accessibilityAction(named: "Move earlier") { handle.nudge(-1) }
+            .accessibilityAction(named: "Move later") { handle.nudge(1) }
+            .reorderHold(handle)
+            #if os(macOS)
+                .contextMenu {
+                    Button("Edit", systemImage: "slider.horizontal.3") { model.sheet = .editScene(scene) }
+                    Button("Save how the room looks now", systemImage: "camera") {
+                        Task { await model.perform("update scene") { try await $0.updateScene(scene.id, saveCurrent: true) } }
+                    }
+                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = scene }
+                }
+            #endif
+        } tail: {
             Button { model.sheet = .newScene(groupID: group.id) } label: { SceneTile(name: "New scene", hexes: [], active: false, symbol: "plus") }
                 .buttonStyle(.pressable)
                 .disabled(group.lightIds.isEmpty)
         }
+        if session.reordering, !scenes.isEmpty {
+            Text("Drag a scene to move it. Tap one to rename, change or delete it.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+        }
     }
 
     @ViewBuilder
-    private func lights(_ lights: [Light]) -> some View {
+    private func lights(_ lights: [Light], group: LightGroup) -> some View {
         if !lights.isEmpty {
-            SectionLabel("Lights", count: lights.count).padding(.top, Space.s)
-            RowGroup {
-                ForEach(lights) { LightRow(light: $0) }
+            label("Lights", count: lights.count)
+            ReorderStack(items: lights, layout: .rows, session: session, name: \.name, onMove: { model.reorder(.lights(groupId: group.id), $0) }) { light, handle in
+                LightRow(light: light, handle: handle, reordering: session.reordering)
             }
         }
+    }
+
+    private func label(_ title: String, count: Int) -> some View {
+        HStack {
+            SectionLabel(title, count: count)
+            Spacer()
+            if session.reordering { ReorderingMark() }
+        }
+        .padding(.top, Space.s)
     }
 }
 
@@ -106,6 +139,7 @@ struct SceneTile: View {
     var hexes: [String]
     var active: Bool
     var symbol: String?
+    var reordering = false
 
     var body: some View {
         VStack(spacing: Space.s) {
@@ -128,6 +162,11 @@ struct SceneTile: View {
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .strokeBorder(active ? AnyShapeStyle(ThemeColor.accent) : AnyShapeStyle(ThemeColor.line), lineWidth: 1)
         }
+        .overlay(alignment: .topTrailing) {
+            if reordering {
+                Image(systemName: "line.3.horizontal").textRole(.caption).foregroundStyle(ThemeColor.dim).padding(Space.s).accessibilityHidden(true)
+            }
+        }
         .contentShape(Rectangle())
     }
 }
@@ -136,12 +175,15 @@ struct SceneTile: View {
 struct LightRow: View {
     @Environment(AppModel.self) private var model
     var light: Light
+    /// In a room's list, where it can be reordered; nil on the light's own sheet.
+    var handle: ReorderHandle?
+    var reordering = false
 
     var body: some View {
         ListRowFrame {
             VStack(spacing: Space.s) {
                 HStack(spacing: Space.m) {
-                    Button { model.sheet = .light(light.id) } label: {
+                    Button { if !reordering { model.sheet = .light(light.id) } } label: {
                         HStack(spacing: Space.m) {
                             Swatch(hexes: [light.hex], lit: light.on && light.reachable, round: true)
                             VStack(alignment: .leading, spacing: Space.xxs) {
@@ -153,17 +195,22 @@ struct LightRow: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityHint("Opens white and colour")
-                    Switch(light.name, isOn: Binding(get: { light.on }, set: { model.setLight(light.id, LightChange(on: $0)) }))
+                    .accessibilityHint(reordering ? "" : "Opens white and colour")
+                    if reordering, let handle {
+                        ReorderGrip(handle: handle)
+                    } else {
+                        Switch(light.name, isOn: Binding(get: { light.on }, set: { model.setLight(light.id, LightChange(on: $0)) }))
+                    }
                 }
-                if light.canDim {
+                .reorderHold(handle)
+                if light.canDim, !reordering {
                     GlowSlider(value: light.brightness, hexes: [light.hex], lit: light.on, label: "\(light.name) brightness") {
                         model.setLight(light.id, LightChange(on: light.on ? nil : true, brightness: $0))
                     }
                 }
             }
         }
-        .disabled(!light.reachable)
+        .disabled(!light.reachable && !reordering)
     }
 }
 

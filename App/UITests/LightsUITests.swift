@@ -161,9 +161,16 @@ final class LightsUITests: XCTestCase {
         let victim = try XCTUnwrap(scenes.first?["name"] as? String)
         let tile = app.buttons[victim]
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        // A press-and-hold starts reordering; there a tap opens the scene.
         tile.press(forDuration: 1.2)
-        app.buttons["Delete"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 0.6) // lifting the finger that held it is not a tap
+        tile.tap()
+        XCTAssertTrue(app.textFields["Scene name"].waitForExistence(timeout: 5))
         app.buttons["Delete scene"].firstMatch.tap()
+        let confirm = app.buttons.matching(identifier: "Delete scene").allElementsBoundByIndex.last
+        XCTAssertTrue(try XCTUnwrap(confirm).waitForExistence(timeout: 3))
+        try XCTUnwrap(confirm).tap()
         try wait("the scene is gone from the server") { try !self.home("scenes").contains { $0["name"] as? String == victim && $0["groupId"] as? String == scenes.first?["groupId"] as? String } }
         XCTAssertFalse(tile.waitForExistence(timeout: 1))
     }
@@ -195,7 +202,9 @@ final class LightsUITests: XCTestCase {
         let relax = app.buttons["Relax"]
         XCTAssertTrue(relax.waitForExistence(timeout: 10))
         relax.press(forDuration: 1.2)
-        app.buttons["Edit"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 0.6)
+        relax.tap()
         // The room behind the sheet has a Floor lamp switch too; the sheet's is the one that can be tapped.
         XCTAssertTrue(app.textFields["Scene name"].waitForExistence(timeout: 5))
         let lamp = try XCTUnwrap(app.switches.matching(identifier: "Floor lamp").allElementsBoundByIndex.last(where: \.isHittable))
@@ -251,6 +260,113 @@ final class LightsUITests: XCTestCase {
         fade.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         app.buttons["Save"].tap()
         try wait("Wind down fades for longer on the server") { try self.automation("Wind down")["fadeMinutes"] as? Int == before + 5 }
+    }
+
+    // MARK: Reordering
+
+    func testHoldingARoomAndDraggingItReordersTheRoomsForGood() throws {
+        let kitchen = room("Kitchen")
+        XCTAssertTrue(kitchen.waitForExistence(timeout: 10))
+        let others = try names("groups") { $0["kind"] as? String == "room" }.filter { $0 != "Kitchen" }
+        let top = try XCTUnwrap(others.first)
+        // One finger: held on the room until reordering starts, then dragged to the top.
+        drag(kitchen, hold: 1.0, to: room(top), dy: 0.1)
+        try wait("Kitchen is the first room on the server") { try self.names("groups") { $0["kind"] as? String == "room" }.first == "Kitchen" }
+        XCTAssertFalse(app.switches["Kitchen"].exists, "switches are put away while reordering")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.switches["Kitchen"].waitForExistence(timeout: 3))
+        XCTAssertLessThan(room("Kitchen").frame.minY, room(top).frame.minY)
+        // The order is the server's, so it is there after a relaunch.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(room("Kitchen").waitForExistence(timeout: 10))
+        XCTAssertLessThan(room("Kitchen").frame.minY, room(top).frame.minY)
+        XCTAssertFalse(app.buttons["Done"].exists)
+    }
+
+    func testDraggingByTheGripInReorderMode() throws {
+        XCTAssertTrue(room("Studio").waitForExistence(timeout: 10))
+        room("Studio").press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3))
+        let rooms = try names("groups") { $0["kind"] as? String == "room" }
+        let last = try XCTUnwrap(rooms.last)
+        let first = try XCTUnwrap(rooms.first)
+        drag(grip(last), hold: 0.1, to: grip(first), dy: 0.2)
+        try wait("\(last) is the first room on the server") { try self.names("groups") { $0["kind"] as? String == "room" }.first == last }
+        // A tap on a room while reordering doesn't open it.
+        room(first).tap()
+        XCTAssertTrue(app.buttons["Done"].exists)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.switches[first].waitForExistence(timeout: 3))
+    }
+
+    func testAnOrderSetElsewhereShowsUp() throws {
+        XCTAssertTrue(room("Downstairs").waitForExistence(timeout: 10))
+        let zones = try home("groups").filter { $0["kind"] as? String == "zone" }
+        let ids = zones.compactMap { $0["id"] as? String }
+        try send("PUT", "api/order", ["list": "zones", "ids": Array(ids.reversed())])
+        let lastNow = try XCTUnwrap(zones.first?["name"] as? String)
+        let firstNow = try XCTUnwrap(zones.last?["name"] as? String)
+        try wait("the zones swap places by themselves") { self.room(firstNow).frame.minY < self.room(lastNow).frame.minY }
+    }
+
+    func testReorderingScenesAndLights() throws {
+        room("Living room").tap()
+        let tide = app.buttons["Tide"]
+        XCTAssertTrue(tide.waitForExistence(timeout: 10))
+        let living = try XCTUnwrap(group("Living room")["id"] as? String)
+        let scenes = try names("scenes") { $0["groupId"] as? String == living }.filter { $0 != "Tide" }
+        drag(tide, hold: 1.0, to: app.buttons[try XCTUnwrap(scenes.first)], dy: 0.5)
+        try wait("Tide is the Living room's first scene on the server") { try self.names("scenes") { $0["groupId"] as? String == living }.first == "Tide" }
+        XCTAssertFalse(app.buttons["New scene"].exists)
+        XCTAssertFalse(app.textFields["Scene name"].exists, "letting go of a dragged scene doesn't open it")
+        // Lights, by their grips.
+        let lights = try (group("Living room")["lightIds"] as? [String] ?? []).map { id in
+            try XCTUnwrap(self.home("lights").first { $0["id"] as? String == id }?["name"] as? String)
+        }
+        let last = try XCTUnwrap(lights.last)
+        app.swipeUp()
+        drag(grip(last), hold: 0.1, to: grip(try XCTUnwrap(lights.first)), dy: 0.2)
+        try wait("\(last) is the Living room's first light on the server") {
+            let first = try (self.group("Living room")["lightIds"] as? [String] ?? []).first
+            return try self.home("lights").first { $0["id"] as? String == first }?["name"] as? String == last
+        }
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.switches[last].waitForExistence(timeout: 3))
+    }
+
+    func testReorderingSchedulesLeavesTheOtherSectionsAlone() throws {
+        app.tabBars.buttons["Automations"].tap()
+        let night = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night off'")).firstMatch
+        XCTAssertTrue(night.waitForExistence(timeout: 10))
+        app.swipeUp() // the schedules are the last section: bring them clear of the tab bar
+        let before = try names("automations") { $0["kind"] as? String != "schedule" }
+        let schedules = try names("automations") { $0["kind"] as? String == "schedule" }.filter { $0 != "Night off" }
+        let top = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", try XCTUnwrap(schedules.first))).firstMatch
+        drag(night, hold: 1.0, to: top, dy: 0.2)
+        try wait("Night off is the first schedule on the server") { try self.names("automations") { $0["kind"] as? String == "schedule" }.first == "Night off" }
+        XCTAssertEqual(try names("automations") { $0["kind"] as? String != "schedule" }, before)
+        XCTAssertFalse(app.switches["Night off"].exists)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.switches["Night off"].waitForExistence(timeout: 3))
+    }
+
+    /// One finger: down on `item`, held, moved slowly to `target` and held there a moment before it lifts.
+    private func drag(_ item: XCUIElement, hold: TimeInterval, to target: XCUIElement, dy: CGFloat) {
+        item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: hold, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
+    private func room(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    private func grip(_ name: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Reorder \(name)")).firstMatch
+    }
+
+    private func names(_ key: String, where included: ([String: Any]) -> Bool) throws -> [String] {
+        try home(key).filter(included).compactMap { $0["name"] as? String }
     }
 
     // MARK: The server, asked directly

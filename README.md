@@ -18,6 +18,8 @@ network or over Tailscale, never through Philips' cloud. The Hue app stays for b
   light).
 - **Automations**: schedules, wake-up, wind-down and timers are listed, paused, made, edited and deleted. An edit
   sends only the changed fields, so a sunset offset or a schedule that runs once survives a rename.
+- **Your own order**: press and hold a room, zone, light, scene or automation to start reordering, drag it by any
+  part or by its grip, then Done. The service keeps the order, so every device shows the same one.
 - **Live state**: a change made anywhere (a wall switch, the Hue app, another device) arrives over one server-sent
   event stream and is drawn as it happens.
 - **Sliders that don't fight back**: a drag is drawn at once and only the newest value per room is sent while a
@@ -106,8 +108,8 @@ on the server and leaves a one-time `connection.json` the app moves into its Key
 ## Tests
 
 ```bash
-scripts/check        # format, lint, SharedUI's rules, 43 server tests, 15 Kit tests, both app builds
-scripts/ui-test      # 15 UI tests: real taps in a headless simulator, each checked on the sample server
+scripts/check        # format, lint, SharedUI's rules, 52 server tests, 19 Kit tests, both app builds
+scripts/ui-test      # 20 UI tests: real taps in a headless simulator, each checked on the sample server
 scripts/sim-snapshot shots home "room:Living room" automations   # the iPhone app as PNGs, headless simulator
 scripts/mac-snapshot out.png home                                # a hidden test copy of the Mac app, as a PNG
 ```
@@ -116,7 +118,8 @@ No test touches a real bridge: the server tests run every change against a fake 
 (`server/lights/fake_bridge.py`) that keeps state and sends events like the real one. The UI tests switch a room and
 one light, drag brightness, scroll across a slider without changing it, pick a colour and a white, switch a scene
 on, make, edit and delete a scene, make a schedule and a timer, pause, edit and rename automations, use All off, and
-watch a change made elsewhere arrive.
+watch a change made elsewhere arrive. They also hold and drag rooms, scenes, lights and schedules into a new order,
+check it on the server and after a relaunch, and watch an order set elsewhere arrive.
 
 ## Project layout
 

@@ -14,6 +14,7 @@ Mac app ────┘   JSON + live stream   └─ lights service (127.0.0.1:
 | `service.py` | `Lights`: a copy of the bridge's resources in memory, patched from the bridge's events, and every change the apps can ask for. |
 | `events.py` | Reads the bridge's event stream (`/eventstream/clip/v2`), reconnecting after 1 s, doubling to 30 s. |
 | `model.py`, `colour.py` | Turn bridge resources into what the apps draw: groups, lights, scenes, automations, colours as hex. |
+| `order.py` | The order he has put each list in, kept in one JSON file (`--order`); the bridge has no such thing. Items it doesn't name follow by name (lights: as the bridge lists them). |
 | `api.py` | The HTTP routes, the token check and the live stream to the apps. |
 | `serve.py` | Starts it: `--backend sample` (made-up home) or `--backend bridge` (needs `--tokens`). Always 127.0.0.1. |
 | `fake_bridge.py`, `sample.py` | A stateful stand-in for the bridge, and the made-up home tests and snapshots use. |
@@ -36,6 +37,7 @@ a browser marks as cross-site are refused; logs carry ids and error kinds, never
 | `POST /api/scenes/{id}/recall` | `brightness` (optional) | Switches it on |
 | `POST /api/automations` | `kind` (`schedule`, `wake_up`, `go_to_sleep`, `timer`), `name`, `groupId`, then `at`, `days`, `fadeMinutes`, `sceneId` (null = off), `endBrightness`, `minutes` | Makes one |
 | `PUT`, `DELETE /api/automations/{id}` | `enabled`, or the fields above | Changes, deletes |
+| `PUT /api/order` | `list` (`rooms`, `zones`, `automations`, `lights:<group id>`, `scenes:<group id>`), `ids` in the new order | Keeps the order and sends every app a `home` event |
 
 ## The apps
 
@@ -45,6 +47,11 @@ a browser marks as cross-site are refused; logs carry ids and error kinds, never
   room or light while a request is on its way, so a slider drag never queues. For 1.5 s after a change that room or
   light ignores the server's on and brightness, so an echo from earlier in the drag can't pull the slider back. A
   refused change is shown, logged, and the home is fetched again.
+- `App/Sources/Reorder.swift`: `ReorderStack` draws every list he can reorder. A press held 0.4 s on an item's name
+  starts reorder mode (not on a slider: a finger resting there is about to dim), switches and sliders are put away,
+  and the same finger can drag on; a copy follows the finger over a dashed slot. The new order is drawn at once and
+  held against older states until the server has it. On the iPhone a scene's edit, save and delete are a tap away
+  while reordering; the Mac keeps them on a right-click too.
 - The screens are SharedUI components and tokens on the Midnight Sun theme. The only colours not from the theme are
   the lights' own (data from the bridge, through `RGB(hex:)`).
 - The token is in the Keychain. `ops/provision-device.sh` leaves a one-time `connection.json` the app adopts and

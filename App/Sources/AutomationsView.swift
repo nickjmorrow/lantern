@@ -5,6 +5,7 @@ import SwiftUI
 /// Everything the bridge runs by itself: timers, wake-up and wind-down, schedules.
 struct AutomationsView: View {
     @Environment(AppModel.self) private var model
+    @State private var session = ReorderSession()
 
     private static let sections: [(title: String, kinds: [AutomationKind])] = [
         ("Timers", [.timer]), ("Sleep & wake", [.wakeUp, .goToSleep]), ("Schedules", [.schedule]), ("Other", [.other]),
@@ -21,8 +22,15 @@ struct AutomationsView: View {
                     ForEach(Self.sections, id: \.title) { section in
                         let items = home.automations.filter { section.kinds.contains($0.kind) }
                         if !items.isEmpty {
-                            SectionLabel(section.title, count: items.count).padding(.top, Space.s)
-                            RowGroup { ForEach(items) { AutomationRow(item: $0) } }
+                            HStack {
+                                SectionLabel(section.title, count: items.count)
+                                Spacer()
+                                if session.reordering { ReorderingMark() }
+                            }
+                            .padding(.top, Space.s)
+                            ReorderStack(items: items, layout: .rows, session: session, name: \.name, onMove: { model.reorderAutomations($0) }) { item, handle in
+                                AutomationRow(item: item, handle: handle, reordering: session.reordering)
+                            }
                         }
                     }
                 } else if model.link == .connecting {
@@ -30,11 +38,23 @@ struct AutomationsView: View {
                 }
             }
             .padding(Space.l)
+            .animate(Motion.standard, value: session.reordering)
         }
+        .scrollDisabled(session.dragging)
         .screenSurface()
         .navigationTitle("Automations")
+        .onDisappear { session.reordering = false }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            if session.reordering {
+                ReorderDone(session: session)
+            } else {
+                add
+            }
+        }
+    }
+
+    private var add: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
                 Menu("Add", systemImage: "plus") {
                     ForEach(AutomationKind.creatable, id: \.self) { kind in
                         Button(kind.label, systemImage: kind.symbol) {
@@ -44,7 +64,6 @@ struct AutomationsView: View {
                     }
                 }
                 .disabled(model.home?.groups.isEmpty != false)
-            }
         }
     }
 }
@@ -52,6 +71,8 @@ struct AutomationsView: View {
 struct AutomationRow: View {
     @Environment(AppModel.self) private var model
     var item: Automation
+    var handle: ReorderHandle
+    var reordering = false
 
     var body: some View {
         ListRowFrame {
@@ -70,9 +91,14 @@ struct AutomationRow: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(!item.editable)
-                .accessibilityHint(item.editable ? "Opens it for editing" : "")
-                Switch(item.name, isOn: Binding(get: { item.enabled }, set: { on in Task { await model.setAutomation(item.id, enabled: on) } }))
+                .accessibilityHint(item.editable && !reordering ? "Opens it for editing" : "")
+                if reordering {
+                    ReorderGrip(handle: handle)
+                } else {
+                    Switch(item.name, isOn: Binding(get: { item.enabled }, set: { on in Task { await model.setAutomation(item.id, enabled: on) } }))
+                }
             }
+            .reorderHold(handle)
         }
     }
 
@@ -82,7 +108,7 @@ struct AutomationRow: View {
         return "\(item.summary) · \(minutes) min"
     }
 
-    private func edit() { model.sheet = .automation(AutomationDraft(editing: item), id: item.id) }
+    private func edit() { if reordering { return }; model.sheet = .automation(AutomationDraft(editing: item), id: item.id) }
 }
 
 /// Makes or changes a schedule, wake-up, wind-down or timer. Only what its kind uses is shown.

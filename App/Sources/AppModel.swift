@@ -60,6 +60,8 @@ final class AppModel {
     var connectionID = 0
 
     @ObservationIgnored private var holds: [String: Date] = [:]
+    /// Orders he has set that the server hasn't confirmed yet: a state that left before them must not undo them.
+    @ObservationIgnored private var ordersOnTheirWay: [OrderList: [String]] = [:]
     @ObservationIgnored private lazy var sender = LatestSender<Receiver, LightChange>(merge: { $0.merging($1) }, send: { [weak self] target, change in
         await self?.send(target, change)
     })
@@ -144,6 +146,7 @@ final class AppModel {
         switch event {
         case let .state(state):
             home?.apply(state, holding: holding)
+            keepOrders()
         case let .home(new):
             guard var shown = home else {
                 home = new
@@ -154,7 +157,12 @@ final class AppModel {
             shown.sunset = new.sunset
             shown.apply(new.state, holding: holding)
             home = shown
+            keepOrders()
         }
+    }
+
+    private func keepOrders() {
+        for (list, ids) in ordersOnTheirWay { home?.reorder(list, ids) }
     }
 
     private var holding: Set<String> {
@@ -261,6 +269,24 @@ final class AppModel {
     func setAutomation(_ id: String, enabled: Bool) async {
         if let index = home?.automations.firstIndex(where: { $0.id == id }) { home?.automations[index].enabled = enabled }
         if await !perform("set automation", { try await $0.setAutomation(id, enabled: enabled) }) { await reload() }
+    }
+
+    /// Puts a list in a new order: shown at once, then kept on the server for every device.
+    func reorder(_ list: OrderList, _ ids: [String]) {
+        guard home?.ids(of: list) != ids else { return }
+        home?.reorder(list, ids)
+        ordersOnTheirWay[list] = ids
+        Task {
+            let saved = await perform("set order") { try await $0.setOrder(list, ids) }
+            if ordersOnTheirWay[list] == ids { ordersOnTheirWay[list] = nil }
+            if !saved { await reload() }
+        }
+    }
+
+    /// One section of the automations in a new order; the other sections keep their places.
+    func reorderAutomations(_ section: [String]) {
+        guard let home else { return }
+        reorder(.automations, Ordering.weave(section, into: home.ids(of: .automations)))
     }
 
     // MARK: Launch routes

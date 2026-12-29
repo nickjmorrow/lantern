@@ -201,6 +201,9 @@ def make_app(lights: Lights, tokens: Callable[[], dict[str, str]] | None, lifesp
     async def delete_automation(p, _b):
         await lights.delete_automation(p["id"])
 
+    async def set_order(_p, b):
+        lights.set_order(b.get("list"), b.get("ids"))
+
     routes = [
         route("/health", "GET", health),
         route("/api/home", "GET", home),
@@ -216,5 +219,6 @@ def make_app(lights: Lights, tokens: Callable[[], dict[str, str]] | None, lifesp
         route("/api/automations", "POST", create_automation, AUTOMATION_FIELDS),
         route("/api/automations/{id}", "PUT", update_automation, AUTOMATION_EDIT_FIELDS),
         route("/api/automations/{id}", "DELETE", delete_automation),
+        route("/api/order", "PUT", set_order, {"list", "ids"}),
     ]
     return Starlette(routes=routes, lifespan=lifespan)
