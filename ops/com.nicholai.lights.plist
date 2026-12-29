@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- No secrets here: run.sh sources ~/.zshrc.local. launchd doesn't expand ~, so a shell does. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.nicholai.lights</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/zsh</string>
+		<string>-c</string>
+		<string>exec "$HOME/Projects/lights/ops/run.sh" &gt;&gt; "$HOME/Library/Logs/lights.log" 2&gt;&amp;1</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+</dict>
+</plist>

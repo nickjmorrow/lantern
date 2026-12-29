@@ -1,0 +1,3 @@
+#!/bin/sh
+# A made-up home on http://127.0.0.1:8801 (LIGHTS_PORT to change): no bridge, no token.
+exec "$(dirname "$0")/py" -m lights.serve --backend sample --port "${LIGHTS_PORT:-8801}"

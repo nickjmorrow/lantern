@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs Python for server/ with life-mcp's environment (httpx, Starlette and uvicorn come from its locked
+# dependencies; this repo installs nothing). Usage: scripts/py -m lights.serve --backend sample
+set -eu
+life="${LIFE_MCP_SERVER:-$HOME/Projects/life-mcp/server}"
+[ -f "$life/pyproject.toml" ] || { echo "life-mcp's server folder isn't at $life (set LIFE_MCP_SERVER)"; exit 1; }
+cd "$(dirname "$0")/../server"
+exec uv run --quiet --frozen --project "$life" python "$@"

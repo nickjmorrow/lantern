@@ -1,0 +1,91 @@
+name: Lights
+options:
+  bundleIdPrefix: com.nicholai
+  deploymentTarget:
+    macOS: "15.0"
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    # The product's name, in this one place. The apps are called this on the home screen and in the Dock, and the
+    # code reads it back as Brand.name. The folder, packages, targets and bundle ids stay "lights".
+    APP_NAME: Lantern
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_STRICT_CONCURRENCY: minimal
+packages:
+  LightsKit:
+    path: ../Kit
+  SharedUI:
+    url: https://github.com/nickjmorrow/shared-ui
+    from: "0.14.2"
+targets:
+  LightsiOS:
+    type: application
+    platform: iOS
+    sources: [Sources, iOS]
+    dependencies:
+      - package: LightsKit
+      - package: SharedUI
+      - package: SharedUI
+        product: SharedLog
+    info:
+      path: iOS/Info.plist
+      properties:
+        # The server is reached over Tailscale by plain HTTP (the tunnel is encrypted), and locally on 127.0.0.1.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nicholai.lights.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_NAME: $(APP_NAME)
+        DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: $(APP_NAME)
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+    scheme:
+      testTargets: [LightsUITests]
+  LightsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: LightsiOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nicholai.lights.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LightsiOS
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+  Lights:
+    type: application
+    platform: macOS
+    sources: [Sources, Mac]
+    dependencies:
+      - package: LightsKit
+      - package: SharedUI
+      - package: SharedUI
+        product: SharedLog
+    info:
+      path: Mac/Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nicholai.lights
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_NAME: $(APP_NAME)
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: $(APP_NAME)
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO

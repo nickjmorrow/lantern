@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: scripts/check
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      LIFE_MCP_SERVER: ${{ github.workspace }}/life-mcp/server
+      LIFE_MCP_HUE: ${{ github.workspace }}/life-mcp/hue
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # The service imports life-mcp's hue/ folder and runs with its locked Python environment.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: nickjmorrow/life-mcp
+          ref: 757231c5fc524ea8a01f339de9bdaf2323f970ca
+          path: life-mcp
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - run: brew install swiftformat swiftlint xcodegen ruff
+      - run: swift --version
+      - run: scripts/check

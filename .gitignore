@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.noindex/
+App/*.xcodeproj/
+.DS_Store
+.env
+.build/
+CLAUDE.local.md
+design/juice/
+.ruff_cache/
