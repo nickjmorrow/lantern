@@ -22,12 +22,9 @@ struct AutomationsView: View {
                     ForEach(Self.sections, id: \.title) { section in
                         let items = home.automations.filter { section.kinds.contains($0.kind) }
                         if !items.isEmpty {
-                            HStack {
-                                SectionLabel(section.title, count: items.count)
-                                Spacer()
+                            ListHeader(title: section.title, count: items.count) {
                                 if session.reordering { ReorderingMark() }
                             }
-                            .padding(.top, Space.s)
                             ReorderStack(items: items, layout: .rows, session: session, name: \.name, onMove: { model.reorderAutomations($0) }) { item, handle in
                                 AutomationRow(item: item, handle: handle, reordering: session.reordering)
                             }
@@ -76,17 +73,19 @@ struct AutomationRow: View {
 
     var body: some View {
         ListRowFrame {
-            HStack(spacing: Space.m) {
+            AdaptiveRow(spacing: Space.m) { stacked in
                 Button(action: edit) {
-                    HStack(spacing: Space.m) {
+                    AdaptiveRow(spacing: Space.m) { _ in
                         IconTile(systemImage: item.kind.symbol, tone: item.enabled ? .accent : .neutral)
                         VStack(alignment: .leading, spacing: Space.xxs) {
                             Text(item.name).textRole(.headline).foregroundStyle(ThemeColor.text)
+                                .multilineTextAlignment(.leading)
                             Text(detail).textRole(.secondary).foregroundStyle(ThemeColor.dim)
                                 .multilineTextAlignment(.leading)
                         }
-                        Spacer(minLength: 0)
+                        if !stacked { Spacer(minLength: 0) }
                     }
+                    .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)

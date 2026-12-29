@@ -109,7 +109,7 @@ on the server and leaves a one-time `connection.json` the app moves into its Key
 
 ```bash
 scripts/check        # format, lint, SharedUI's rules, 52 server tests, 19 Kit tests, both app builds
-scripts/ui-test      # 20 UI tests: real taps in a headless simulator, each checked on the sample server
+scripts/ui-test      # 21 UI tests: real taps in a headless simulator, each checked on the sample server
 scripts/sim-snapshot shots home "room:Living room" automations   # the iPhone app as PNGs, headless simulator
 scripts/mac-snapshot out.png home                                # a hidden test copy of the Mac app, as a PNG
 ```
@@ -118,7 +118,7 @@ No test touches a real bridge: the server tests run every change against a fake 
 (`server/lights/fake_bridge.py`) that keeps state and sends events like the real one. The UI tests switch a room and
 one light, drag brightness, scroll across a slider without changing it, pick a colour and a white, switch a scene
 on, make, edit and delete a scene, make a schedule and a timer, pause, edit and rename automations, use All off, and
-watch a change made elsewhere arrive. They also hold and drag rooms, scenes, lights and schedules into a new order,
+watch a change made elsewhere arrive. They also hold and drag rooms, zones, scenes, lights and schedules into a new order,
 check it on the server and after a relaunch, and watch an order set elsewhere arrive.
 
 ## Project layout

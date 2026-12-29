@@ -256,6 +256,22 @@ struct ReorderGrip: View {
     }
 }
 
+/// A list's label with something at its end; at accessibility text sizes that goes under it, so it shows in full.
+struct ListHeader<Accessory: View>: View {
+    var title: String
+    var count: Int?
+    @ViewBuilder var accessory: () -> Accessory
+
+    var body: some View {
+        AdaptiveRow { stacked in
+            SectionLabel(title, count: count)
+            if !stacked { Spacer() }
+            accessory()
+        }
+        .padding(.top, Space.s)
+    }
+}
+
 /// "Reordering", beside the label of a list in reorder mode.
 struct ReorderingMark: View {
     var body: some View { Chip("Reordering", tone: .accent) }

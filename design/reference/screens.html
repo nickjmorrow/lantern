@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lantern — iPhone App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --color-background: #0B090D;
+      --color-bar: #110E15;
+      --color-card: #17131B;
+      --color-field: #221D28;
+      --color-raised: #2A2431;
+      --color-line: #2C2634;
+      --color-text: #ECE9EF;
+      --color-dim: #9D97A3;
+      --color-faint: #6E6875;
+      --color-accent: #C9AE90;
+      --color-accent-bright: #DFC8AE;
+      --color-on-accent: #141018;
+
+      --stage-bg: #000000;
+      --phone-frame: #241E2B;
+      --phone-rim: #3A3040;
+      --light-warm: #F4C98A;
+      --light-amber: #FFC55C;
+      --light-orange: #FF8A2C;
+      --light-violet: #8B5CF6;
+      --light-cyan: #22D3EE;
+      --light-gold: #F59E0B;
+      --light-green: #34D399;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--stage-bg);
+      color: var(--color-text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .stage {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px 44px;
+      gap: 28px;
+    }
+
+    /* Quiet brand header */
+    .stage-header {
+      width: 100%;
+      max-width: 1368px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--color-text);
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .brand svg {
+      width: 20px;
+      height: 20px;
+      color: var(--color-accent);
+    }
+
+    .stage-meta {
+      font-size: 13px;
+      color: var(--color-faint);
+      letter-spacing: -0.01em;
+    }
+
+    /* Four phones side by side */
+    .phones-row {
+      width: 100%;
+      max-width: 1368px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 22px;
+      align-items: start;
+    }
+
+    .phone-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      opacity: 0;
+      transform: translateY(22px);
+      animation: phoneRise 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .phone-col:nth-child(1) { animation-delay: 40ms; }
+    .phone-col:nth-child(2) { animation-delay: 130ms; }
+    .phone-col:nth-child(3) { animation-delay: 220ms; }
+    .phone-col:nth-child(4) { animation-delay: 310ms; }
+
+    @keyframes phoneRise {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .phone-caption {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-faint);
+      letter-spacing: 0.01em;
+    }
+
+    /* iPhone hardware frame: true 390 / 844 aspect ratio */
+    .phone-frame {
+      position: relative;
+      width: 100%;
+      max-width: 332px;
+      aspect-ratio: 390 / 844;
+      border-radius: 46px;
+      padding: 5px;
+      background: linear-gradient(160deg, var(--phone-rim) 0%, var(--phone-frame) 48%, #1A1520 100%);
+      box-shadow:
+        0 24px 56px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(110, 104, 117, 0.28);
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 41px;
+      background: var(--color-background);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+
+    /* Status bar + Dynamic Island */
+    .status-bar {
+      position: relative;
+      flex: 0 0 auto;
+      height: 44px;
+      padding: 12px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--color-text);
+      letter-spacing: 0.01em;
+      z-index: 5;
+    }
+
+    .island {
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      transform: translateX(-50%);
+      width: 82px;
+      height: 22px;
+      border-radius: 14px;
+      background: #000000;
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-icons svg {
+      width: 13px;
+      height: 13px;
+      color: var(--color-text);
+    }
+
+    /* Screen Header */
+    .app-header {
+      flex: 0 0 auto;
+      padding: 6px 18px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .app-title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .back-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: var(--color-field);
+      color: var(--color-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 160ms ease;
+    }
+
+    .back-btn:hover { background: var(--color-raised); }
+    .back-btn svg { width: 14px; height: 14px; }
+
+    .app-title {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--color-text);
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .app-subtitle {
+      font-size: 11px;
+      color: var(--color-dim);
+      margin-top: 1px;
+    }
+
+    .pill-btn {
+      border: 1px solid var(--color-line);
+      background: var(--color-bar);
+      color: var(--color-accent);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 120ms ease;
+      white-space: nowrap;
+    }
+
+    .pill-btn:hover {
+      background: var(--color-raised);
+      color: var(--color-accent-bright);
+    }
+
+    .pill-btn:active { transform: scale(0.97); }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid var(--color-line);
+      background: var(--color-card);
+      color: var(--color-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 160ms ease, color 160ms ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--color-raised);
+      color: var(--color-accent-bright);
+    }
+
+    .icon-btn svg { width: 14px; height: 14px; }
+
+    /* Scrollable content area inside phone */
+    .screen-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 2px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scrollbar-width: none;
+    }
+
+    .screen-body::-webkit-scrollbar { display: none; }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-faint);
+      padding: 2px 4px 0;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    /* Luminous Light Orb */
+    .orb {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--orb-bg, #3B3543);
+      box-shadow: var(--orb-glow, none);
+      transition: background 320ms ease, box-shadow 320ms ease, opacity 320ms ease;
+      animation: orbWarm 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .orb.sm {
+      width: 18px;
+      height: 18px;
+    }
+
+    .orb.lg {
+      width: 30px;
+      height: 30px;
+    }
+
+    .orb.off {
+      background: var(--color-raised);
+      box-shadow: inset 0 0 0 1px var(--color-line);
+      opacity: 0.7;
+    }
+
+    @keyframes orbWarm {
+      from { filter: brightness(0.35); }
+      to { filter: brightness(1); }
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 21px;
+      border-radius: 999px;
+      border: 1px solid var(--color-line);
+      background: var(--color-field);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 180ms ease, border-color 180ms ease;
+      padding: 0;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--color-dim);
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease;
+    }
+
+    .switch[aria-checked="true"] {
+      background: var(--color-accent);
+      border-color: var(--color-accent);
+    }
+
+    .switch[aria-checked="true"]::after {
+      transform: translateX(15px);
+      background: var(--color-on-accent);
+    }
+
+    /* Room / Zone Card (Screen 1) */
+    .room-card {
+      position: relative;
+      border-radius: 16px;
+      background: var(--color-card);
+      border: 1px solid rgba(44, 38, 52, 0.75);
+      padding: 10px 12px;
+      overflow: hidden;
+      transition: border-color 200ms ease, background 200ms ease;
+    }
+
+    .room-card.is-off {
+      background: #131017;
+      border-color: rgba(44, 38, 52, 0.45);
+    }
+
+    .room-fill {
+      position: absolute;
+      inset: 0;
+      width: var(--fill, 0%);
+      background: var(--room-tint, transparent);
+      opacity: 0.14;
+      pointer-events: none;
+      transition: width 120ms ease, opacity 240ms ease;
+    }
+
+    .room-card.is-off .room-fill {
+      opacity: 0;
+    }
+
+    .room-top {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 1;
+    }
+
+    .room-info {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .room-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--color-text);
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .room-card.is-off .room-name {
+      color: var(--color-dim);
+    }
+
+    .room-meta {
+      font-size: 10.5px;
+      color: var(--color-dim);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .room-card.is-off .room-meta {
+      color: var(--color-faint);
+    }
+
+    .room-pct {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--color-text);
+      font-variant-numeric: tabular-nums;
+      margin-right: 2px;
+    }
+
+    .room-card.is-off .room-pct {
+      color: var(--color-faint);
+    }
+
+    /* Inline slim dimmer */
+    .mini-slider-wrap {
+      position: relative;
+      z-index: 1;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+    }
+
+    .mini-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--color-field);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .mini-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--color-text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+      border: 2px solid var(--color-bar);
+      cursor: pointer;
+    }
+
+    .mini-slider::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--color-text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+      border: 2px solid var(--color-bar);
+      cursor: pointer;
+    }
+
+    /* Screen 2: Living Room Controls */
+    .hero-dimmer {
+      border-radius: 18px;
+      background: var(--color-card);
+      border: 1px solid var(--color-line);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .dimmer-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .dimmer-value {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-text);
+      line-height: 1;
+    }
+
+    .dimmer-sub {
+      font-size: 11px;
+      color: var(--color-dim);
+    }
+
+    .big-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 28px;
+      border-radius: 10px;
+      background: var(--color-raised);
+      outline: none;
+      cursor: pointer;
+      padding: 0 3px;
+    }
+
+    .big-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+
+    .big-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: none;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+
+    /* White / Colour segmented control */
+    .mode-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--color-bar);
+      border: 1px solid var(--color-line);
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--color-dim);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 6px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 160ms ease, color 160ms ease;
+    }
+
+    .mode-btn.active {
+      background: var(--color-raised);
+      color: var(--color-text);
+    }
+
+    .mode-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* Compact scenes strip inside Room screen */
+    .scene-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .scene-chip {
+      border: 1px solid var(--color-line);
+      background: var(--color-field);
+      border-radius: 12px;
+      padding: 7px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      color: var(--color-text);
+      font-size: 10.5px;
+      font-weight: 500;
+      transition: border-color 160ms ease, background 160ms ease;
+      text-align: left;
+    }
+
+    .scene-chip:hover { background: var(--color-raised); }
+
+    .scene-chip.active {
+      border-color: var(--color-accent);
+      background: var(--color-raised);
+    }
+
+    .scene-chip span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Individual Light row (Screen 2) */
+    .light-card {
+      border-radius: 14px;
+      background: var(--color-card);
+      border: 1px solid rgba(44, 38, 52, 0.75);
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .light-card.is-off {
+      background: #131017;
+      border-color: rgba(44, 38, 52, 0.45);
+    }
+
+    .light-row-top {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .light-name {
+      flex: 1 1 auto;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--color-text);
+    }
+
+    .light-card.is-off .light-name {
+      color: var(--color-dim);
+    }
+
+    .light-val {
+      font-size: 11px;
+      color: var(--color-dim);
+      font-variant-numeric: tabular-nums;
+      margin-right: 2px;
+    }
+
+    /* Screen 3: Scenes Grid */
+    .scenes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .scene-tile {
+      position: relative;
+      border-radius: 16px;
+      background: var(--color-card);
+      border: 1px solid var(--color-line);
+      padding: 14px 12px 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      overflow: hidden;
+      transition: border-color 180ms ease, background 180ms ease, transform 120ms ease;
+    }
+
+    .scene-tile:hover {
+      background: var(--color-field);
+    }
+
+    .scene-tile:active {
+      transform: scale(0.98);
+    }
+
+    .scene-tile.active {
+      border-color: var(--color-accent);
+      background: var(--color-field);
+      box-shadow: 0 0 0 1px rgba(201, 174, 144, 0.25);
+    }
+
+    .scene-tile-glow {
+      position: absolute;
+      top: -18px;
+      right: -18px;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: var(--tile-glow, transparent);
+      filter: blur(22px);
+      opacity: 0.28;
+      pointer-events: none;
+    }
+
+    .scene-tile-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .scene-badge {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--color-on-accent);
+      background: var(--color-accent);
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.01em;
+    }
+
+    .scene-tile-name {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--color-text);
+      letter-spacing: -0.01em;
+    }
+
+    .scene-tile-sub {
+      font-size: 10.5px;
+      color: var(--color-dim);
+      margin-top: 2px;
+    }
+
+    .scene-tile.new-tile {
+      background: var(--color-field);
+      border-style: dashed;
+      border-color: var(--color-line);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 102px;
+      gap: 8px;
+    }
+
+    .scene-tile.new-tile:hover {
+      border-color: var(--color-accent);
+      background: var(--color-raised);
+    }
+
+    .new-plus {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--color-line);
+      background: var(--color-raised);
+      color: var(--color-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .new-plus svg { width: 15px; height: 15px; }
+
+    /* Screen 4: Automations */
+    .auto-card {
+      border-radius: 15px;
+      background: var(--color-card);
+      border: 1px solid rgba(44, 38, 52, 0.75);
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: opacity 200ms ease, background 200ms ease;
+    }
+
+    .auto-card.is-off {
+      background: #131017;
+      opacity: 0.65;
+    }
+
+    .auto-info {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .auto-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--color-text);
+      letter-spacing: -0.01em;
+    }
+
+    .auto-detail {
+      font-size: 10.5px;
+      color: var(--color-dim);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+
+    .timer-card {
+      border-radius: 15px;
+      background: var(--color-card);
+      border: 1px solid var(--color-line);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .timer-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .timer-bar-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--color-field);
+      overflow: hidden;
+    }
+
+    .timer-bar-fill {
+      width: 64%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--light-amber), var(--light-warm));
+    }
+
+    /* Bottom Tab Bar */
+    .tab-bar {
+      flex: 0 0 auto;
+      background: var(--color-bar);
+      border-top: 1px solid var(--color-line);
+      padding: 8px 18px 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      position: relative;
+    }
+
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: var(--color-faint);
+      font-size: 10px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+    }
+
+    .tab-item svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .tab-item.active {
+      color: var(--color-accent);
+    }
+
+    .home-indicator {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 106px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(236, 233, 239, 0.24);
+    }
+
+    /* Responsive */
+    @media (max-width: 1220px) {
+      .phones-row {
+        grid-template-columns: repeat(2, minmax(0, 340px));
+        justify-content: center;
+        gap: 28px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .stage {
+        padding: 20px 16px 36px;
+      }
+      .stage-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+      }
+      .phones-row {
+        grid-template-columns: minmax(0, 340px);
+        gap: 32px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .phone-col, .orb {
+        animation: none;
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <header class="stage-header">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 5a3 3 0 0 1 6 0" />
+          <rect x="6" y="7" width="12" height="13" rx="4" />
+          <circle cx="12" cy="13.5" r="2.2" fill="currentColor" stroke="none" />
+        </svg>
+        <span>Lantern</span>
+      </div>
+      <div class="stage-meta">iPhone · Four main screens</div>
+    </header>
+
+    <section class="phones-row" aria-label="Lantern iPhone app screens">
+
+      <!-- =========================================================
+           SCREEN 1: HOME
+           ========================================================= -->
+      <div class="phone-col">
+        <div class="phone-frame">
+          <div class="phone-screen" id="screen-home">
+            <div class="status-bar">
+              <span>9:41</span>
+              <div class="island" aria-hidden="true"></div>
+              <div class="status-icons" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="18" x2="4" y2="15"/><line x1="9" y1="18" x2="9" y2="12"/><line x1="14" y1="18" x2="14" y2="9"/><line x1="19" y1="18" x2="19" y2="6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.5"/><line x1="22" y1="10" x2="22" y2="14"/></svg>
+              </div>
+            </div>
+
+            <div class="app-header">
+              <div class="app-title-group">
+                <h1 class="app-title">Home</h1>
+              </div>
+              <button class="pill-btn" id="all-off-btn" type="button">All off</button>
+            </div>
+
+            <div class="screen-body">
+              <div class="section-label">Rooms</div>
+              <div class="stack" id="home-rooms">
+
+                <!-- Bedroom (off) -->
+                <div class="room-card is-off" data-room="bedroom" style="--room-tint: #F4C98A; --fill: 0%;">
+                  <div class="room-fill"></div>
+                  <div class="room-top">
+                    <div class="orb off" style="--orb-bg: #F4C98A; --orb-glow: 0 0 14px rgba(244, 201, 138, 0.55);"></div>
+                    <div class="room-info">
+                      <div class="room-name">Bedroom</div>
+                      <div class="room-meta">Off</div>
+                    </div>
+                    <span class="room-pct">Off</span>
+                    <button class="switch" role="switch" aria-checked="false" aria-label="Toggle Bedroom"></button>
+                  </div>
+                </div>
+
+                <!-- Hallway (off) -->
+                <div class="room-card is-off" data-room="hallway" style="--room-tint: #FFC55C; --fill: 0%;">
+                  <div class="room-fill"></div>
+                  <div class="room-top">
+                    <div class="orb off" style="--orb-bg: #FFC55C; --orb-glow: 0 0 14px rgba(255, 197, 92, 0.55);"></div>
+                    <div class="room-info">
+                      <div class="room-name">Hallway</div>
+                      <div class="room-meta">Off</div>
+                    </div>
+                    <span class="room-pct">Off</span>
+                    <button class="switch" role="switch" aria-checked="false" aria-label="Toggle Hallway"></button>
+                  </div>
+                </div>
+
+                <!-- Kitchen (2 of 2, 80%, warm white) -->
+                <div class="room-card" data-room="kitchen" style="--room-tint: #F4C98A; --fill: 80%;">
+                  <div class="room-fill"></div>
+                  <div class="room-top">
+                    <div class="orb" style="--orb-bg: radial-gradient(circle at 35% 35%, #FFF4DC, #F4C98A 70%); --orb-glow: 0 0 14px rgba(244, 201, 138, 0.6);"></div>
+                    <div class="room-info">
+                      <div class="room-name">Kitchen</div>
+                      <div class="room-meta">2 of 2 · Warm white</div>
+                    </div>
+                    <span class="room-pct">80%</span>
+                    <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Kitchen"></button>
+                  </div>
+                  <div class="mini-slider-wrap">
+                    <input class="mini-slider" type="range" min="1" max="100" value="80" aria-label="Kitchen brightness" />
+                  </div>
+                </div>
+
+                <!-- Living room (3 of 4, 65%, orange) -->
+                <div class="room-card" data-room="living" style="--room-tint: #FF8A2C; --fill: 65%;">
+                  <div class="room-fill"></div>
+                  <div class="room-top">
+                    <div class="orb" style="--orb-bg: radial-gradient(circle at 35% 35%, #FFC58A, #FF8A2C 70%); --orb-glow: 0 0 15px rgba(255, 138, 44, 0.65);"></div>
+                    <div class="room-info">
+                      <div class="room-name">Living room</div>
+                      <div class="room-meta">3 of 4 · Orange</div>
+                    </div>
+                    <span class="room-pct">65%</span>
+                    <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Living room"></button>
+                  </div>
+                  <div class="mini-slider-wrap">
+                    <input class="mini-slider" type="range" min="1" max="100" value="65" aria-label="Living room brightness" />
+                  </div>
+                </div>
+
+                <!-- Studio (2 of 2, 40%, violet to cyan) -->
+                <div class="room-card" data-room="studio" style="--room-tint: linear-gradient(90deg, #8B5CF6, #22D3EE); --fill: 40%;">
+                  <div class="room-fill"></div>
+                  <div class="room-top">
+                    <div class="orb" style="--orb-bg: linear-gradient(135deg, #8B5CF6 15%, #22D3EE 90%); --orb-glow: 0 0 15px rgba(139, 92, 246, 0.65);"></div>
+                    <div class="room-info">
+                      <div class="room-name">Studio</div>
+                      <div class="room-meta">2 of 2 · Violet to cyan</div>
+                    </div>
+                    <span class="room-pct">40%</span>
+                    <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Studio"></button>
+                  </div>
+                  <div class="mini-slider-wrap">
+                    <input class="mini-slider" type="range" min="1" max="100" value="40" aria-label="Studio brightness" />
+                  </div>
+                </div>
+
+              </div>
+
+              <div class="section-label">Zones</div>
+              <div class="stack" id="home-zones">
+
+                <!-- Downstairs (5 of 6, 70%) -->
+                <div class="room-card" data-room="downstairs" style="--room-tint: #FFC55C; --fill: 70%;">
+                  <div class="room-fill"></div>
+                  <div class="room-top">
+                    <div class="orb" style="--orb-bg: linear-gradient(135deg, #F4C98A, #FF8A2C); --orb-glow: 0 0 14px rgba(255, 197, 92, 0.55);"></div>
+                    <div class="room-info">
+                      <div class="room-name">Downstairs</div>
+                      <div class="room-meta">5 of 6 lights</div>
+                    </div>
+                    <span class="room-pct">70%</span>
+                    <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Downstairs"></button>
+                  </div>
+                  <div class="mini-slider-wrap">
+                    <input class="mini-slider" type="range" min="1" max="100" value="70" aria-label="Downstairs brightness" />
+                  </div>
+                </div>
+
+                <!-- Evening corner (1 of 2, 45%) -->
+                <div class="room-card" data-room="evening" style="--room-tint: #FF8A2C; --fill: 45%;">
+                  <div class="room-fill"></div>
+                  <div class="room-top">
+                    <div class="orb" style="--orb-bg: radial-gradient(circle at 35% 35%, #FFC55C, #FF8A2C 75%); --orb-glow: 0 0 14px rgba(255, 138, 44, 0.5);"></div>
+                    <div class="room-info">
+                      <div class="room-name">Evening corner</div>
+                      <div class="room-meta">1 of 2 lights</div>
+                    </div>
+                    <span class="room-pct">45%</span>
+                    <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Evening corner"></button>
+                  </div>
+                  <div class="mini-slider-wrap">
+                    <input class="mini-slider" type="range" min="1" max="100" value="45" aria-label="Evening corner brightness" />
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            <nav class="tab-bar" aria-label="Home navigation">
+              <button class="tab-item active" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+                <span>Home</span>
+              </button>
+              <button class="tab-item" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                <span>Automations</span>
+              </button>
+              <div class="home-indicator" aria-hidden="true"></div>
+            </nav>
+          </div>
+        </div>
+        <div class="phone-caption">1 · Home</div>
+      </div>
+
+      <!-- =========================================================
+           SCREEN 2: LIVING ROOM
+           ========================================================= -->
+      <div class="phone-col">
+        <div class="phone-frame">
+          <div class="phone-screen" id="screen-room">
+            <div class="status-bar">
+              <span>9:41</span>
+              <div class="island" aria-hidden="true"></div>
+              <div class="status-icons" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="18" x2="4" y2="15"/><line x1="9" y1="18" x2="9" y2="12"/><line x1="14" y1="18" x2="14" y2="9"/><line x1="19" y1="18" x2="19" y2="6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.5"/><line x1="22" y1="10" x2="22" y2="14"/></svg>
+              </div>
+            </div>
+
+            <div class="app-header">
+              <div class="app-title-group">
+                <button class="back-btn" type="button" aria-label="Back to Home">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div>
+                  <h2 class="app-title">Living room</h2>
+                  <div class="app-subtitle" id="room-count">3 of 4 lights on</div>
+                </div>
+              </div>
+              <button class="switch" id="room-master-switch" role="switch" aria-checked="true" aria-label="Toggle Living room"></button>
+            </div>
+
+            <div class="screen-body">
+              <!-- Brightness + White / Colour -->
+              <div class="hero-dimmer">
+                <div class="dimmer-head">
+                  <span class="dimmer-value" id="room-pct-display">65%</span>
+                  <span class="dimmer-sub" id="room-mode-label">Colour · Orange</span>
+                </div>
+                <input
+                  class="big-slider"
+                  id="room-master-slider"
+                  type="range"
+                  min="1"
+                  max="100"
+                  value="65"
+                  aria-label="Living room brightness"
+                  style="background: linear-gradient(90deg, #FF8A2C 0%, #FF8A2C 65%, #2A2431 65%, #2A2431 100%);"
+                />
+                <div class="mode-seg" role="tablist" aria-label="Light mode">
+                  <button class="mode-btn" type="button" data-mode="white">
+                    <span class="mode-dot" style="background: #F4C98A;"></span>
+                    White
+                  </button>
+                  <button class="mode-btn active" type="button" data-mode="colour">
+                    <span class="mode-dot" style="background: linear-gradient(135deg, #FF8A2C, #8B5CF6, #22D3EE);"></span>
+                    Colour
+                  </button>
+                </div>
+              </div>
+
+              <!-- Scenes -->
+              <div class="section-label">Scenes</div>
+              <div class="scene-strip" id="room-scenes">
+                <button class="scene-chip" type="button" data-color="#F59E0B" data-label="White · Concentrate">
+                  <span class="orb sm" style="--orb-bg: #F59E0B; --orb-glow: 0 0 8px rgba(245, 158, 11, 0.55);"></span>
+                  <span>Concentrate</span>
+                </button>
+                <button class="scene-chip" type="button" data-color="#FF8A2C" data-label="Colour · Ember">
+                  <span class="orb sm" style="--orb-bg: #FF8A2C; --orb-glow: 0 0 8px rgba(255, 138, 44, 0.6);"></span>
+                  <span>Ember</span>
+                </button>
+                <button class="scene-chip" type="button" data-color="#B45309" data-label="Colour · Nightlight">
+                  <span class="orb sm" style="--orb-bg: #B45309; --orb-glow: 0 0 8px rgba(180, 83, 9, 0.5);"></span>
+                  <span>Nightlight</span>
+                </button>
+                <button class="scene-chip" type="button" data-color="#F4C98A" data-label="White · Read">
+                  <span class="orb sm" style="--orb-bg: #F4C98A; --orb-glow: 0 0 8px rgba(244, 201, 138, 0.55);"></span>
+                  <span>Read</span>
+                </button>
+                <button class="scene-chip active" type="button" data-color="#FF8A2C" data-label="Colour · Relax">
+                  <span class="orb sm" style="--orb-bg: linear-gradient(135deg, #F4C98A, #FF8A2C); --orb-glow: 0 0 8px rgba(255, 138, 44, 0.6);"></span>
+                  <span>Relax</span>
+                </button>
+                <button class="scene-chip" type="button" data-color="#22D3EE" data-label="Colour · Tide">
+                  <span class="orb sm" style="--orb-bg: linear-gradient(135deg, #22D3EE, #8B5CF6); --orb-glow: 0 0 8px rgba(34, 211, 238, 0.55);"></span>
+                  <span>Tide</span>
+                </button>
+              </div>
+
+              <!-- Lights -->
+              <div class="section-label">Lights</div>
+              <div class="stack" id="room-lights">
+
+                <!-- Floor lamp 100% orange -->
+                <div class="light-card" data-light="floor">
+                  <div class="light-row-top">
+                    <div class="orb sm" style="--orb-bg: #FF8A2C; --orb-glow: 0 0 12px rgba(255, 138, 44, 0.7);"></div>
+                    <div class="light-name">Floor lamp</div>
+                    <span class="light-val">100%</span>
+                    <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Floor lamp"></button>
+                  </div>
+                  <input class="mini-slider" type="range" min="1" max="100" value="100" aria-label="Floor lamp brightness" />
+                </div>
+
+                <!-- Ceiling 65% warm white -->
+                <div class="light-card" data-light="ceiling">
+                  <div class="light-row-top">
+                    <div class="orb sm" style="--orb-bg: #F4C98A; --orb-glow: 0 0 11px rgba(244, 201, 138, 0.6);"></div>
+                    <div class="light-name">Ceiling</div>
+                    <span class="light-val">65%</span>
+                    <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Ceiling"></button>
+                  </div>
+                  <input class="mini-slider" type="range" min="1" max="100" value="65" aria-label="Ceiling brightness" />
+                </div>
+
+                <!-- Shelf strip 40% amber -->
+                <div class="light-card" data-light="shelf">
+                  <div class="light-row-top">
+                    <div class="orb sm" style="--orb-bg: #FFC55C; --orb-glow: 0 0 10px rgba(255, 197, 92, 0.55);"></div>
+                    <div class="light-name">Shelf strip</div>
+                    <span class="light-val">40%</span>
+                    <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Shelf strip"></button>
+                  </div>
+                  <input class="mini-slider" type="range" min="1" max="100" value="40" aria-label="Shelf strip brightness" />
+                </div>
+
+                <!-- Reading lamp off -->
+                <div class="light-card is-off" data-light="reading">
+                  <div class="light-row-top">
+                    <div class="orb sm off" style="--orb-bg: #F4C98A; --orb-glow: 0 0 10px rgba(244, 201, 138, 0.5);"></div>
+                    <div class="light-name">Reading lamp</div>
+                    <span class="light-val">Off</span>
+                    <button class="switch" role="switch" aria-checked="false" aria-label="Toggle Reading lamp"></button>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            <nav class="tab-bar" aria-label="Room navigation">
+              <button class="tab-item active" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+                <span>Home</span>
+              </button>
+              <button class="tab-item" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                <span>Automations</span>
+              </button>
+              <div class="home-indicator" aria-hidden="true"></div>
+            </nav>
+          </div>
+        </div>
+        <div class="phone-caption">2 · Living room</div>
+      </div>
+
+      <!-- =========================================================
+           SCREEN 3: LIVING ROOM SCENES
+           ========================================================= -->
+      <div class="phone-col">
+        <div class="phone-frame">
+          <div class="phone-screen" id="screen-scenes">
+            <div class="status-bar">
+              <span>9:41</span>
+              <div class="island" aria-hidden="true"></div>
+              <div class="status-icons" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="18" x2="4" y2="15"/><line x1="9" y1="18" x2="9" y2="12"/><line x1="14" y1="18" x2="14" y2="9"/><line x1="19" y1="18" x2="19" y2="6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.5"/><line x1="22" y1="10" x2="22" y2="14"/></svg>
+              </div>
+            </div>
+
+            <div class="app-header">
+              <div class="app-title-group">
+                <button class="back-btn" type="button" aria-label="Back to Living room">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div>
+                  <h2 class="app-title">Scenes</h2>
+                  <div class="app-subtitle">Living room</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="screen-body">
+              <div class="scenes-grid" id="scenes-grid">
+
+                <button class="scene-tile" type="button" style="--tile-glow: #F59E0B;">
+                  <div class="scene-tile-glow"></div>
+                  <div class="scene-tile-head">
+                    <span class="orb lg" style="--orb-bg: radial-gradient(circle at 35% 35%, #FEF3C7, #F59E0B 75%); --orb-glow: 0 0 16px rgba(245, 158, 11, 0.55);"></span>
+                  </div>
+                  <div>
+                    <div class="scene-tile-name">Concentrate</div>
+                    <div class="scene-tile-sub">Bright white</div>
+                  </div>
+                </button>
+
+                <button class="scene-tile" type="button" style="--tile-glow: #FF8A2C;">
+                  <div class="scene-tile-glow"></div>
+                  <div class="scene-tile-head">
+                    <span class="orb lg" style="--orb-bg: radial-gradient(circle at 35% 35%, #FFC55C, #FF8A2C 65%, #C2410C); --orb-glow: 0 0 16px rgba(255, 138, 44, 0.65);"></span>
+                  </div>
+                  <div>
+                    <div class="scene-tile-name">Ember</div>
+                    <div class="scene-tile-sub">Deep orange</div>
+                  </div>
+                </button>
+
+                <button class="scene-tile" type="button" style="--tile-glow: #D97706;">
+                  <div class="scene-tile-glow"></div>
+                  <div class="scene-tile-head">
+                    <span class="orb lg" style="--orb-bg: radial-gradient(circle at 35% 35%, #F59E0B, #78350F 80%); --orb-glow: 0 0 14px rgba(217, 119, 6, 0.45);"></span>
+                  </div>
+                  <div>
+                    <div class="scene-tile-name">Nightlight</div>
+                    <div class="scene-tile-sub">Subtle amber</div>
+                  </div>
+                </button>
+
+                <button class="scene-tile" type="button" style="--tile-glow: #F4C98A;">
+                  <div class="scene-tile-glow"></div>
+                  <div class="scene-tile-head">
+                    <span class="orb lg" style="--orb-bg: radial-gradient(circle at 35% 35%, #FFFBEB, #F4C98A 75%); --orb-glow: 0 0 16px rgba(244, 201, 138, 0.55);"></span>
+                  </div>
+                  <div>
+                    <div class="scene-tile-name">Read</div>
+                    <div class="scene-tile-sub">Warm white</div>
+                  </div>
+                </button>
+
+                <button class="scene-tile active" type="button" style="--tile-glow: #FF8A2C;">
+                  <div class="scene-tile-glow"></div>
+                  <div class="scene-tile-head">
+                    <span class="orb lg" style="--orb-bg: linear-gradient(135deg, #F4C98A 15%, #FF8A2C 85%); --orb-glow: 0 0 18px rgba(255, 138, 44, 0.68);"></span>
+                    <span class="scene-badge">On now</span>
+                  </div>
+                  <div>
+                    <div class="scene-tile-name">Relax</div>
+                    <div class="scene-tile-sub">Warm dim</div>
+                  </div>
+                </button>
+
+                <button class="scene-tile" type="button" style="--tile-glow: #22D3EE;">
+                  <div class="scene-tile-glow"></div>
+                  <div class="scene-tile-head">
+                    <span class="orb lg" style="--orb-bg: linear-gradient(135deg, #22D3EE 15%, #8B5CF6 90%); --orb-glow: 0 0 16px rgba(34, 211, 238, 0.6);"></span>
+                  </div>
+                  <div>
+                    <div class="scene-tile-name">Tide</div>
+                    <div class="scene-tile-sub">Cyan &amp; violet</div>
+                  </div>
+                </button>
+
+                <button class="scene-tile new-tile" type="button" style="grid-column: span 2;">
+                  <span class="new-plus" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  </span>
+                  <div class="scene-tile-name">New scene</div>
+                </button>
+
+              </div>
+            </div>
+
+            <nav class="tab-bar" aria-label="Scenes navigation">
+              <button class="tab-item active" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+                <span>Home</span>
+              </button>
+              <button class="tab-item" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                <span>Automations</span>
+              </button>
+              <div class="home-indicator" aria-hidden="true"></div>
+            </nav>
+          </div>
+        </div>
+        <div class="phone-caption">3 · Living room scenes</div>
+      </div>
+
+      <!-- =========================================================
+           SCREEN 4: AUTOMATIONS
+           ========================================================= -->
+      <div class="phone-col">
+        <div class="phone-frame">
+          <div class="phone-screen" id="screen-automations">
+            <div class="status-bar">
+              <span>9:41</span>
+              <div class="island" aria-hidden="true"></div>
+              <div class="status-icons" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="18" x2="4" y2="15"/><line x1="9" y1="18" x2="9" y2="12"/><line x1="14" y1="18" x2="14" y2="9"/><line x1="19" y1="18" x2="19" y2="6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.5"/><line x1="22" y1="10" x2="22" y2="14"/></svg>
+              </div>
+            </div>
+
+            <div class="app-header">
+              <div class="app-title-group">
+                <h2 class="app-title">Automations</h2>
+              </div>
+              <button class="icon-btn" type="button" aria-label="Add automation">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+            </div>
+
+            <div class="screen-body">
+              <!-- Timers -->
+              <div class="section-label">Timers</div>
+              <div class="timer-card" data-auto="timer">
+                <div class="timer-top">
+                  <div class="orb sm" style="--orb-bg: #FFC55C; --orb-glow: 0 0 10px rgba(255, 197, 92, 0.55);"></div>
+                  <div class="auto-info">
+                    <div class="auto-title">Kitchen off</div>
+                    <div class="auto-detail">12 min left</div>
+                  </div>
+                  <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Kitchen off timer"></button>
+                </div>
+                <div class="timer-bar-track">
+                  <div class="timer-bar-fill"></div>
+                </div>
+              </div>
+
+              <!-- Sleep & wake -->
+              <div class="section-label">Sleep &amp; wake</div>
+              <div class="stack">
+                <div class="auto-card" data-auto="wake">
+                  <div class="orb sm" style="--orb-bg: radial-gradient(circle at 35% 35%, #FEF3C7, #F59E0B 75%); --orb-glow: 0 0 10px rgba(245, 158, 11, 0.55);"></div>
+                  <div class="auto-info">
+                    <div class="auto-title">Wake up</div>
+                    <div class="auto-detail">Bedroom · 06:45 · Weekdays</div>
+                  </div>
+                  <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Wake up"></button>
+                </div>
+
+                <div class="auto-card" data-auto="winddown">
+                  <div class="orb sm" style="--orb-bg: radial-gradient(circle at 35% 35%, #F4C98A, #FF8A2C 80%); --orb-glow: 0 0 10px rgba(244, 201, 138, 0.5);"></div>
+                  <div class="auto-info">
+                    <div class="auto-title">Wind down</div>
+                    <div class="auto-detail">Bedroom · 22:30 · Every day</div>
+                  </div>
+                  <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Wind down"></button>
+                </div>
+              </div>
+
+              <!-- Schedules -->
+              <div class="section-label">Schedules</div>
+              <div class="stack">
+                <div class="auto-card" data-auto="evening">
+                  <div class="orb sm" style="--orb-bg: linear-gradient(135deg, #F4C98A, #FF8A2C); --orb-glow: 0 0 10px rgba(255, 138, 44, 0.55);"></div>
+                  <div class="auto-info">
+                    <div class="auto-title">Evening</div>
+                    <div class="auto-detail">Downstairs to Relax · Sunset · Every day</div>
+                  </div>
+                  <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Evening schedule"></button>
+                </div>
+
+                <div class="auto-card" data-auto="morning">
+                  <div class="orb sm" style="--orb-bg: #F4C98A; --orb-glow: 0 0 10px rgba(244, 201, 138, 0.55);"></div>
+                  <div class="auto-info">
+                    <div class="auto-title">Morning</div>
+                    <div class="auto-detail">Living room to Read · 07:00 · Weekdays</div>
+                  </div>
+                  <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Morning schedule"></button>
+                </div>
+
+                <div class="auto-card" data-auto="nightoff">
+                  <div class="orb sm off"></div>
+                  <div class="auto-info">
+                    <div class="auto-title">Night off</div>
+                    <div class="auto-detail">Hallway off · 23:30 · Every day</div>
+                  </div>
+                  <button class="switch" role="switch" aria-checked="true" aria-label="Toggle Night off schedule"></button>
+                </div>
+              </div>
+            </div>
+
+            <nav class="tab-bar" aria-label="Automations navigation">
+              <button class="tab-item" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+                <span>Home</span>
+              </button>
+              <button class="tab-item active" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                <span>Automations</span>
+              </button>
+              <div class="home-indicator" aria-hidden="true"></div>
+            </nav>
+          </div>
+        </div>
+        <div class="phone-caption">4 · Automations</div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // 1. Home screen: room/zone switches, sliders, and All off
+      const homeScreen = document.getElementById('screen-home');
+      const allOffBtn = document.getElementById('all-off-btn');
+
+      homeScreen.querySelectorAll('.room-card').forEach((card) => {
+        const sw = card.querySelector('.switch');
+        const orb = card.querySelector('.orb');
+        const pct = card.querySelector('.room-pct');
+        const slider = card.querySelector('.mini-slider');
+
+        if (sw) {
+          sw.addEventListener('click', () => {
+            const next = sw.getAttribute('aria-checked') !== 'true';
+            sw.setAttribute('aria-checked', String(next));
+            card.classList.toggle('is-off', !next);
+            orb.classList.toggle('off', !next);
+            const val = slider ? slider.value : '60';
+            pct.textContent = next ? val + '%' : 'Off';
+            card.style.setProperty('--fill', next ? val + '%' : '0%');
+          });
+        }
+
+        if (slider) {
+          slider.addEventListener('input', () => {
+            const val = slider.value;
+            pct.textContent = val + '%';
+            card.style.setProperty('--fill', val + '%');
+            if (sw.getAttribute('aria-checked') !== 'true') {
+              sw.setAttribute('aria-checked', 'true');
+              card.classList.remove('is-off');
+              orb.classList.remove('off');
+            }
+          });
+        }
+      });
+
+      if (allOffBtn) {
+        allOffBtn.addEventListener('click', () => {
+          homeScreen.querySelectorAll('.room-card').forEach((card) => {
+            const sw = card.querySelector('.switch');
+            const orb = card.querySelector('.orb');
+            const pct = card.querySelector('.room-pct');
+            if (sw) sw.setAttribute('aria-checked', 'false');
+            card.classList.add('is-off');
+            if (orb) orb.classList.add('off');
+            if (pct) pct.textContent = 'Off';
+            card.style.setProperty('--fill', '0%');
+          });
+        });
+      }
+
+      // 2. Living room screen: master dimmer, white/colour mode, scene chips, individual lights
+      const roomSlider = document.getElementById('room-master-slider');
+      const roomPct = document.getElementById('room-pct-display');
+      const roomSwitch = document.getElementById('room-master-switch');
+      const roomModeLabel = document.getElementById('room-mode-label');
+      let currentRoomColor = '#FF8A2C';
+
+      function updateMasterSliderFill(val) {
+        roomSlider.style.background = `linear-gradient(90deg, ${currentRoomColor} 0%, ${currentRoomColor} ${val}%, #2A2431 ${val}%, #2A2431 100%)`;
+      }
+
+      if (roomSlider) {
+        roomSlider.addEventListener('input', () => {
+          const val = roomSlider.value;
+          roomPct.textContent = val + '%';
+          updateMasterSliderFill(val);
+          roomSwitch.setAttribute('aria-checked', 'true');
+        });
+      }
+
+      if (roomSwitch) {
+        roomSwitch.addEventListener('click', () => {
+          const next = roomSwitch.getAttribute('aria-checked') !== 'true';
+          roomSwitch.setAttribute('aria-checked', String(next));
+          roomPct.textContent = next ? roomSlider.value + '%' : 'Off';
+          if (next) {
+            updateMasterSliderFill(roomSlider.value);
+          } else {
+            roomSlider.style.background = '#2A2431';
+          }
+        });
+      }
+
+      document.querySelectorAll('#screen-room .mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#screen-room .mode-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          if (btn.dataset.mode === 'white') {
+            currentRoomColor = '#F4C98A';
+            roomModeLabel.textContent = 'White · Warm';
+          } else {
+            currentRoomColor = '#FF8A2C';
+            roomModeLabel.textContent = 'Colour · Orange';
+          }
+          updateMasterSliderFill(roomSlider.value);
+        });
+      });
+
+      document.querySelectorAll('#room-scenes .scene-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('#room-scenes .scene-chip').forEach((c) => c.classList.remove('active'));
+          chip.classList.add('active');
+          currentRoomColor = chip.dataset.color || '#FF8A2C';
+          roomModeLabel.textContent = chip.dataset.label || 'Colour';
+          updateMasterSliderFill(roomSlider.value);
+        });
+      });
+
+      document.querySelectorAll('#room-lights .light-card').forEach((card) => {
+        const sw = card.querySelector('.switch');
+        const orb = card.querySelector('.orb');
+        const valEl = card.querySelector('.light-val');
+        const slider = card.querySelector('.mini-slider');
+
+        if (sw) {
+          sw.addEventListener('click', () => {
+            const next = sw.getAttribute('aria-checked') !== 'true';
+            sw.setAttribute('aria-checked', String(next));
+            card.classList.toggle('is-off', !next);
+            orb.classList.toggle('off', !next);
+            valEl.textContent = next ? (slider ? slider.value + '%' : '50%') : 'Off';
+          });
+        }
+
+        if (slider) {
+          slider.addEventListener('input', () => {
+            valEl.textContent = slider.value + '%';
+            sw.setAttribute('aria-checked', 'true');
+            card.classList.remove('is-off');
+            orb.classList.remove('off');
+          });
+        }
+      });
+
+      // 3. Scenes screen: tap to activate a scene
+      const sceneTiles = document.querySelectorAll('#scenes-grid .scene-tile:not(.new-tile)');
+      sceneTiles.forEach((tile) => {
+        tile.addEventListener('click', () => {
+          sceneTiles.forEach((t) => {
+            t.classList.remove('active');
+            const badge = t.querySelector('.scene-badge');
+            if (badge) badge.remove();
+          });
+          tile.classList.add('active');
+          const head = tile.querySelector('.scene-tile-head');
+          if (head && !head.querySelector('.scene-badge')) {
+            const badge = document.createElement('span');
+            badge.className = 'scene-badge';
+            badge.textContent = 'On now';
+            head.appendChild(badge);
+          }
+        });
+      });
+
+      // 4. Automations screen: toggle switches
+      document.querySelectorAll('#screen-automations .switch').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          const next = sw.getAttribute('aria-checked') !== 'true';
+          sw.setAttribute('aria-checked', String(next));
+          const card = sw.closest('.auto-card, .timer-card');
+          if (card) card.classList.toggle('is-off', !next);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

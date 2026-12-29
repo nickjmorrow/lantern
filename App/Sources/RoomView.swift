@@ -8,6 +8,13 @@ struct RoomView: View {
     var groupID: String
     @State private var deleting: LightScene?
     @State private var session = ReorderSession()
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// Three scene tiles across; fewer at accessibility text sizes, so a name like "Concentrate" shows in full.
+    private var sceneColumns: Int {
+        if textSize >= .accessibility3 { return 1 }
+        return textSize.isAccessibilitySize ? 2 : 3
+    }
 
     var body: some View {
         ScrollView {
@@ -79,7 +86,7 @@ struct RoomView: View {
     @ViewBuilder
     private func scenes(_ scenes: [LightScene], group: LightGroup) -> some View {
         label("Scenes", count: scenes.count)
-        ReorderStack(items: scenes, layout: .grid(columns: 3), session: session, name: \.name, onMove: { model.reorder(.scenes(groupId: group.id), $0) }) { scene, handle in
+        ReorderStack(items: scenes, layout: .grid(columns: sceneColumns), session: session, name: \.name, onMove: { model.reorder(.scenes(groupId: group.id), $0) }) { scene, handle in
             // Scenes are the one list where a hold opens a menu (his pick, 28 Dec); "Reorder" is its first item.
             // Once reordering, a tile lifts almost at once and a tap does nothing.
             let tile = Button { if !session.reordering, !session.justTouched { Task { await model.recall(scene) } } } label: {
@@ -126,12 +133,9 @@ struct RoomView: View {
     }
 
     private func label(_ title: String, count: Int) -> some View {
-        HStack {
-            SectionLabel(title, count: count)
-            Spacer()
+        ListHeader(title: title, count: count) {
             if session.reordering { ReorderingMark() }
         }
-        .padding(.top, Space.s)
     }
 }
 
@@ -142,6 +146,7 @@ struct SceneTile: View {
     var active: Bool
     var symbol: String?
     var reordering = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(spacing: Space.s) {
@@ -153,7 +158,7 @@ struct SceneTile: View {
                 Circle().fill(Glow.fill(hexes)).frame(width: Space.xxl, height: Space.xxl)
                     .overlay { if active { Circle().strokeBorder(ThemeColor.accent, lineWidth: Space.xxs).padding(-Space.xs) } }
             }
-            Text(name).textRole(.caption, weight: .semibold).lineLimit(1)
+            Text(name).textRole(.caption, weight: .semibold).lineLimit(textSize.isAccessibilitySize ? 2 : 1).multilineTextAlignment(.center)
                 .foregroundStyle(symbol == nil ? ThemeColor.text : ThemeColor.accent)
         }
         .frame(maxWidth: .infinity)
@@ -184,16 +189,18 @@ struct LightRow: View {
     var body: some View {
         ListRowFrame {
             VStack(spacing: Space.s) {
-                HStack(spacing: Space.m) {
+                AdaptiveRow(spacing: Space.m) { stacked in
                     Button { if !reordering { model.sheet = .light(light.id) } } label: {
-                        HStack(spacing: Space.m) {
+                        AdaptiveRow(spacing: Space.m) { _ in
                             Swatch(hexes: [light.hex], lit: light.on && light.reachable, round: true)
                             VStack(alignment: .leading, spacing: Space.xxs) {
                                 Text(light.name).textRole(.body).foregroundStyle(ThemeColor.text)
                                 if !light.reachable { Text("Not reachable").textRole(.caption).foregroundStyle(ThemeColor.warning) }
                             }
-                            Spacer(minLength: 0)
+                            .multilineTextAlignment(.leading)
+                            if !stacked { Spacer(minLength: 0) }
                         }
+                        .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)

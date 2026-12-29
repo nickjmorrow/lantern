@@ -46,16 +46,13 @@ struct HomeView: View {
     @ViewBuilder
     private func section(_ title: String, _ groups: [LightGroup], list: OrderList) -> some View {
         if !groups.isEmpty {
-            HStack {
-                SectionLabel(title)
-                Spacer()
+            ListHeader(title: title) {
                 if session.reordering {
                     ReorderingMark()
                 } else {
                     Text("\(groups.count(where: \.on)) on").textRole(.caption).foregroundStyle(ThemeColor.dim)
                 }
             }
-            .padding(.top, Space.s)
             ReorderStack(items: groups, layout: .cards, session: session, name: \.name, onMove: { model.reorder(list, $0) }) { group, handle in
                 GroupCard(group: group, handle: handle, reordering: session.reordering)
             }
@@ -73,16 +70,18 @@ struct GroupCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.m) {
+            AdaptiveRow(spacing: Space.m) { stacked in
                 Button { if !reordering { model.path = [group.id] } } label: {
-                    HStack(spacing: Space.m) {
+                    AdaptiveRow(spacing: Space.m) { _ in
                         Swatch(hexes: group.colors, lit: group.on)
                         VStack(alignment: .leading, spacing: Space.xxs) {
                             Text(group.name).textRole(.headline).foregroundStyle(ThemeColor.text)
                             Text(group.status).textRole(.secondary).foregroundStyle(ThemeColor.dim)
                         }
-                        Spacer(minLength: 0)
+                        .multilineTextAlignment(.leading)
+                        if !stacked { Spacer(minLength: 0) }
                     }
+                    .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)

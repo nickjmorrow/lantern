@@ -301,6 +301,23 @@ final class LightsUITests: XCTestCase {
         try wait("the zones swap places by themselves") { self.room(firstNow).frame.minY < self.room(lastNow).frame.minY }
     }
 
+    func testHoldingAZoneAndDraggingItReordersTheZones() throws {
+        XCTAssertTrue(room("Downstairs").waitForExistence(timeout: 10))
+        // Another test turns the zones round, so which is second is the server's to say.
+        let zones = try names("groups") { $0["kind"] as? String == "zone" }
+        let top = try XCTUnwrap(zones.first)
+        let second = try XCTUnwrap(zones.dropFirst().first)
+        // The zones are under the rooms: bring them clear of the tab bar. From the screen's edge, because a swipe that
+        // starts on a brightness slider (as `app.swipeUp()` does here) doesn't move the page.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2)))
+        drag(room(second), hold: 1.0, to: room(top), dy: 0.1)
+        try wait("\(second) is the first zone on the server") { try self.names("groups") { $0["kind"] as? String == "zone" }.first == second }
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.switches[second].waitForExistence(timeout: 3))
+        XCTAssertLessThan(room(second).frame.minY, room(top).frame.minY)
+    }
+
     func testReorderingScenesAndLights() throws {
         room("Living room").tap()
         let tide = app.buttons["Tide"]
