@@ -50,8 +50,8 @@ a browser marks as cross-site are refused; logs carry ids and error kinds, never
 - `App/Sources/Reorder.swift`: `ReorderStack` draws every list he can reorder. A press held 0.4 s on an item's name
   starts reorder mode (not on a slider: a finger resting there is about to dim), switches and sliders are put away,
   and the same finger can drag on; a copy follows the finger over a dashed slot. The new order is drawn at once and
-  held against older states until the server has it. On the iPhone a scene's edit, save and delete are a tap away
-  while reordering; the Mac keeps them on a right-click too.
+  held against older states until the server has it. Scenes are the exception on the iPhone: a hold there opens
+  their menu (Reorder, Edit, Save how the room looks now, Delete), and once reordering a tile lifts after 0.12 s.
 - The screens are SharedUI components and tokens on the Midnight Sun theme. The only colours not from the theme are
   the lights' own (data from the bridge, through `RGB(hex:)`).
 - The token is in the Keychain. `ops/provision-device.sh` leaves a one-time `connection.json` the app adopts and

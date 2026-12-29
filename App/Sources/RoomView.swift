@@ -80,36 +80,38 @@ struct RoomView: View {
     private func scenes(_ scenes: [LightScene], group: LightGroup) -> some View {
         label("Scenes", count: scenes.count)
         ReorderStack(items: scenes, layout: .grid(columns: 3), session: session, name: \.name, onMove: { model.reorder(.scenes(groupId: group.id), $0) }) { scene, handle in
-            // While reordering a tap opens the scene, which is where a press-and-hold used to lead.
-            Button {
-                if session.justTouched { return }
-                if session.reordering { model.sheet = .editScene(scene) } else { Task { await model.recall(scene) } }
-            } label: {
+            // Scenes are the one list where a hold opens a menu (his pick, 28 Dec); "Reorder" is its first item.
+            // Once reordering, a tile lifts almost at once and a tap does nothing.
+            let tile = Button { if !session.reordering, !session.justTouched { Task { await model.recall(scene) } } } label: {
                 SceneTile(name: scene.name, hexes: scene.colors, active: scene.active, reordering: session.reordering)
             }
             .buttonStyle(.pressable)
             .accessibilityAddTraits(scene.active ? .isSelected : [])
-            .accessibilityHint(session.reordering ? "Opens it for editing" : "")
-            .accessibilityAction(named: "Edit") { model.sheet = .editScene(scene) }
             .accessibilityAction(named: "Move earlier") { handle.nudge(-1) }
             .accessibilityAction(named: "Move later") { handle.nudge(1) }
-            .reorderHold(handle)
-            #if os(macOS)
-                .contextMenu {
+            if session.reordering {
+                tile.reorderHold(handle, after: ReorderSession.liftSeconds)
+            } else {
+                tile
+                #if os(macOS)
+                    .reorderHold(handle) // a right-click opens the menu there, so a hold is free
+                #endif
+                    .contextMenu {
+                    Button("Reorder", systemImage: "arrow.up.arrow.down") { session.reordering = true }
                     Button("Edit", systemImage: "slider.horizontal.3") { model.sheet = .editScene(scene) }
                     Button("Save how the room looks now", systemImage: "camera") {
                         Task { await model.perform("update scene") { try await $0.updateScene(scene.id, saveCurrent: true) } }
                     }
                     Button("Delete", systemImage: "trash", role: .destructive) { deleting = scene }
                 }
-            #endif
+            }
         } tail: {
             Button { model.sheet = .newScene(groupID: group.id) } label: { SceneTile(name: "New scene", hexes: [], active: false, symbol: "plus") }
                 .buttonStyle(.pressable)
                 .disabled(group.lightIds.isEmpty)
         }
         if session.reordering, !scenes.isEmpty {
-            Text("Drag a scene to move it. Tap one to rename, change or delete it.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+            Text("Drag a scene to move it.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
         }
     }
 

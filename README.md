@@ -18,8 +18,8 @@ network or over Tailscale, never through Philips' cloud. The Hue app stays for b
   light).
 - **Automations**: schedules, wake-up, wind-down and timers are listed, paused, made, edited and deleted. An edit
   sends only the changed fields, so a sunset offset or a schedule that runs once survives a rename.
-- **Your own order**: press and hold a room, zone, light, scene or automation to start reordering, drag it by any
-  part or by its grip, then Done. The service keeps the order, so every device shows the same one.
+- **Your own order**: press and hold a room, zone, light or automation to start reordering (a scene: Reorder in its
+  hold menu), drag it by any part or by its grip, then Done. The service keeps the order, so every device shows the same one.
 - **Live state**: a change made anywhere (a wall switch, the Hue app, another device) arrives over one server-sent
   event stream and is drawn as it happens.
 - **Sliders that don't fight back**: a drag is drawn at once and only the newest value per room is sent while a

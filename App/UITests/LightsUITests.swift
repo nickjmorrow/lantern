@@ -161,16 +161,9 @@ final class LightsUITests: XCTestCase {
         let victim = try XCTUnwrap(scenes.first?["name"] as? String)
         let tile = app.buttons[victim]
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
-        // A press-and-hold starts reordering; there a tap opens the scene.
         tile.press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3))
-        Thread.sleep(forTimeInterval: 0.6) // lifting the finger that held it is not a tap
-        tile.tap()
-        XCTAssertTrue(app.textFields["Scene name"].waitForExistence(timeout: 5))
+        app.buttons["Delete"].tap()
         app.buttons["Delete scene"].firstMatch.tap()
-        let confirm = app.buttons.matching(identifier: "Delete scene").allElementsBoundByIndex.last
-        XCTAssertTrue(try XCTUnwrap(confirm).waitForExistence(timeout: 3))
-        try XCTUnwrap(confirm).tap()
         try wait("the scene is gone from the server") { try !self.home("scenes").contains { $0["name"] as? String == victim && $0["groupId"] as? String == scenes.first?["groupId"] as? String } }
         XCTAssertFalse(tile.waitForExistence(timeout: 1))
     }
@@ -202,9 +195,7 @@ final class LightsUITests: XCTestCase {
         let relax = app.buttons["Relax"]
         XCTAssertTrue(relax.waitForExistence(timeout: 10))
         relax.press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3))
-        Thread.sleep(forTimeInterval: 0.6)
-        relax.tap()
+        app.buttons["Edit"].tap()
         // The room behind the sheet has a Floor lamp switch too; the sheet's is the one that can be tapped.
         XCTAssertTrue(app.textFields["Scene name"].waitForExistence(timeout: 5))
         let lamp = try XCTUnwrap(app.switches.matching(identifier: "Floor lamp").allElementsBoundByIndex.last(where: \.isHittable))
@@ -316,7 +307,11 @@ final class LightsUITests: XCTestCase {
         XCTAssertTrue(tide.waitForExistence(timeout: 10))
         let living = try XCTUnwrap(group("Living room")["id"] as? String)
         let scenes = try names("scenes") { $0["groupId"] as? String == living }.filter { $0 != "Tide" }
-        drag(tide, hold: 1.0, to: app.buttons[try XCTUnwrap(scenes.first)], dy: 0.5)
+        // Scenes keep their hold menu; reordering is its first item.
+        tide.press(forDuration: 1.2)
+        app.buttons["Reorder"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3))
+        drag(tide, hold: 0.4, to: app.buttons[try XCTUnwrap(scenes.first)], dy: 0.5)
         try wait("Tide is the Living room's first scene on the server") { try self.names("scenes") { $0["groupId"] as? String == living }.first == "Tide" }
         XCTAssertFalse(app.buttons["New scene"].exists)
         XCTAssertFalse(app.textFields["Scene name"].exists, "letting go of a dragged scene doesn't open it")

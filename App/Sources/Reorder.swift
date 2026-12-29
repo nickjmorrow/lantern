@@ -7,6 +7,8 @@ import SwiftUI
 final class ReorderSession {
     /// How long a press must be held to start.
     static let holdSeconds = 0.4
+    /// Once reordering, an item with no grip of its own lifts after this much.
+    static let liftSeconds = 0.12
 
     var reordering = false
     /// An item is under the finger: the page must not scroll.
@@ -178,14 +180,14 @@ extension View {
         if let handle { reorderHold(handle) } else { self }
     }
 
-    func reorderHold(_ handle: ReorderHandle) -> some View {
+    func reorderHold(_ handle: ReorderHandle, after seconds: Double = ReorderSession.holdSeconds) -> some View {
         #if os(iOS)
         // UIKit's own long press: it lets the page scroll until it has begun, which a SwiftUI drag here would not.
-        return gesture(HoldThenDrag(handle: handle))
+        return gesture(HoldThenDrag(handle: handle, seconds: seconds))
             .accessibilityAction(named: "Reorder") { handle.start() }
         #else
         return simultaneousGesture(
-            LongPressGesture(minimumDuration: ReorderSession.holdSeconds)
+            LongPressGesture(minimumDuration: seconds)
                 .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(handle.space)))
                 .onChanged { value in
                     guard case let .second(true, drag) = value else { return }
@@ -201,6 +203,7 @@ extension View {
 #if os(iOS)
 private struct HoldThenDrag: UIGestureRecognizerRepresentable {
     var handle: ReorderHandle
+    var seconds: Double
 
     /// Lets the press run beside the buttons and switches under it, which would otherwise take the touch first.
     final class Beside: NSObject, UIGestureRecognizerDelegate {
@@ -211,9 +214,13 @@ private struct HoldThenDrag: UIGestureRecognizerRepresentable {
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let press = UILongPressGestureRecognizer()
-        press.minimumPressDuration = ReorderSession.holdSeconds
+        press.minimumPressDuration = seconds
         press.delegate = context.coordinator
         return press
+    }
+
+    func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context _: Context) {
+        press.minimumPressDuration = seconds
     }
 
     func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
