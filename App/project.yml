@@ -19,7 +19,7 @@ packages:
     path: ../Kit
   SharedUI:
     url: https://github.com/nickjmorrow/shared-ui
-    from: "0.14.2"
+    from: "0.15.1"
 targets:
   LightsiOS:
     type: application
