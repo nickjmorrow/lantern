@@ -7,8 +7,7 @@ struct LightsApp: App {
     @State private var model = AppModel()
 
     init() {
-        // No theme of this app's own in SharedUI yet: Midnight Sun, the package default, until a look is picked.
-        SharedTheme.appDefault = .midnightSun
+        SharedTheme.appDefault = .lantern
         #if os(macOS) && DEBUG
         if !TestCopy.active { LiveReload.start() }
         #elseif os(macOS)
@@ -20,7 +19,7 @@ struct LightsApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .sharedTheme(.midnightSun)
+                .sharedTheme(.lantern)
         }
         #if os(macOS)
         .defaultSize(width: 460, height: 820)

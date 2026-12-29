@@ -2,7 +2,7 @@
 # Draws the iPhone app on the made-up home in a headless simulator: one PNG per route. Never opens Simulator.app.
 # Uses the simulator "lights-iphone" (made here the first time), boots it, and shuts it down again at the end.
 # Usage: scripts/sim-snapshot <out folder> [route ...]     routes as in scripts/mac-snapshot; default: home
-# LIGHTS_APP_ARGS='-reorder YES' draws reorder mode. MIDWAY='<shell>' runs after each launch, with $URL set to the sample server, before that route's picture.
+# LIGHTS_APPEARANCE=light draws the light look. LIGHTS_APP_ARGS='-reorder YES' draws reorder mode. MIDWAY='<shell>' runs after each launch, with $URL set to the sample server, before that route's picture.
 set -e
 cd "$(dirname "$0")/.."
 [ -n "$1" ] || { echo "Usage: scripts/sim-snapshot <out folder> [route ...]"; exit 2; }
@@ -31,7 +31,7 @@ trap 'kill $SERVER 2>/dev/null || true; xcrun simctl shutdown "$UDID" 2>/dev/nul
 xcrun simctl bootstatus "$UDID" >/dev/null
 for _ in 1 2 3 4 5 6 7 8 9 10; do curl -fs "$URL/health" >/dev/null 2>&1 && break; sleep 0.5; done
 xcrun simctl install "$UDID" build-sim.noindex/Build/Products/Debug-iphonesimulator/*.app
-xcrun simctl ui "$UDID" appearance dark
+xcrun simctl ui "$UDID" appearance "${LIGHTS_APPEARANCE:-dark}"
 
 for route in "$@"; do
     name=$(printf '%s' "$route" | tr -c 'A-Za-z0-9\n' '-')

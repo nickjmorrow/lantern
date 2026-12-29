@@ -52,7 +52,7 @@ a browser marks as cross-site are refused; logs carry ids and error kinds, never
   and the same finger can drag on; a copy follows the finger over a dashed slot. The new order is drawn at once and
   held against older states until the server has it. Scenes are the exception on the iPhone: a hold there opens
   their menu (Reorder, Edit, Save how the room looks now, Delete), and once reordering a tile lifts after 0.12 s.
-- The screens are SharedUI components and tokens on the Midnight Sun theme. The only colours not from the theme are
+- The screens are SharedUI components and tokens on Lantern's own theme in SharedUI (`.lantern`: plum-black and brass in dark, warm paper and bronze in light). The only colours not from the theme are
   the lights' own (data from the bridge, through `RGB(hex:)`).
 - The token is in the Keychain. `ops/provision-device.sh` leaves a one-time `connection.json` the app adopts and
   deletes, so nobody types a token.
