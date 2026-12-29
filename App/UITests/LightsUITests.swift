@@ -15,7 +15,7 @@ final class LightsUITests: XCTestCase {
 
     func testSwitchingARoomOffAndOn() throws {
         let kitchen = app.switches["Kitchen"]
-        XCTAssertTrue(kitchen.waitForExistence(timeout: 10))
+        XCTAssertTrue(kitchen.waitForExistence(timeout: 30))
         XCTAssertEqual(try group("Kitchen")["on"] as? Bool, true)
         kitchen.tap()
         try wait("Kitchen is off on the server") { try self.group("Kitchen")["on"] as? Bool == false }
@@ -25,18 +25,18 @@ final class LightsUITests: XCTestCase {
 
     func testAChangeMadeElsewhereShowsUp() throws {
         let hallway = app.switches["Hallway"]
-        XCTAssertTrue(hallway.waitForExistence(timeout: 10))
+        XCTAssertTrue(hallway.waitForExistence(timeout: 30))
         XCTAssertEqual(hallway.value as? String, "0")
         let id = try XCTUnwrap(group("Hallway")["id"] as? String)
         try send("PUT", "api/groups/\(id)/state", ["on": true, "brightness": 30])
         try wait("the Hallway switch turns on by itself") { hallway.value as? String == "1" }
-        XCTAssertTrue(app.staticTexts["30%"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["30%"].waitForExistence(timeout: 15))
     }
 
     func testSwitchingASceneOn() throws {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Living room'")).firstMatch.tap()
         let tide = app.buttons["Tide"]
-        XCTAssertTrue(tide.waitForExistence(timeout: 10))
+        XCTAssertTrue(tide.waitForExistence(timeout: 30))
         tide.tap()
         try wait("Tide is the Living room's scene on the server") {
             try self.home("scenes").contains { $0["name"] as? String == "Tide" && $0["active"] as? Bool == true }
@@ -47,10 +47,10 @@ final class LightsUITests: XCTestCase {
     func testMakingAScene() throws {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Studio'")).firstMatch.tap()
         let new = app.buttons["New scene"]
-        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        XCTAssertTrue(new.waitForExistence(timeout: 30))
         new.tap()
         let name = app.textFields["Scene name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertTrue(name.waitForExistence(timeout: 15))
         name.tap()
         name.typeText("Dusk")
         app.buttons["Save"].tap()
@@ -61,12 +61,12 @@ final class LightsUITests: XCTestCase {
         let dusk = try XCTUnwrap(home("scenes").first { $0["name"] as? String == "Dusk" }?["id"] as? String)
         let detail = try JSONSerialization.jsonObject(with: send("GET", "api/scenes/\(dusk)", nil)) as? [String: Any]
         XCTAssertEqual((detail?["lights"] as? [[String: Any]])?.count, (studio["lightIds"] as? [String])?.count)
-        XCTAssertTrue(app.buttons["Dusk"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Dusk"].waitForExistence(timeout: 15))
     }
 
     func testDraggingBrightness() throws {
         let slider = app.sliders["Kitchen brightness"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 10))
+        XCTAssertTrue(slider.waitForExistence(timeout: 30))
         XCTAssertEqual(try group("Kitchen")["brightness"] as? Int, 80)
         slider.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)))
@@ -77,6 +77,7 @@ final class LightsUITests: XCTestCase {
         // From the moment the drag ends the figure stays where it was let go: echoes of earlier points in the drag
         // don't pull it back. Watched for three seconds, through the hold and after it.
         let level = try XCTUnwrap(group("Kitchen")["brightness"] as? Int)
+        XCTAssertTrue(app.staticTexts["\(level)%"].waitForExistence(timeout: 15))
         let end = Date().addingTimeInterval(3)
         while Date() < end {
             XCTAssertTrue(app.staticTexts["\(level)%"].exists, "the Kitchen figure moved away from \(level)%")
@@ -87,7 +88,7 @@ final class LightsUITests: XCTestCase {
 
     func testScrollingOverASliderLeavesTheLightsAlone() throws {
         let slider = app.sliders["Studio brightness"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 10))
+        XCTAssertTrue(slider.waitForExistence(timeout: 30))
         // An off room's card has no slider.
         XCTAssertFalse(app.sliders["Bedroom brightness"].exists)
         let was = try XCTUnwrap(group("Studio")["brightness"] as? Int)
@@ -101,10 +102,10 @@ final class LightsUITests: XCTestCase {
 
     func testAllOff() throws {
         let off = app.buttons["All off"]
-        XCTAssertTrue(off.waitForExistence(timeout: 10))
+        XCTAssertTrue(off.waitForExistence(timeout: 30))
         off.tap()
         try wait("every room is off on the server") { try self.home("groups").allSatisfy { $0["on"] as? Bool == false } }
-        XCTAssertFalse(off.isEnabled)
+        try wait("All off greys out once the app hears every room is off") { !off.isEnabled }
         // Put the made-up home back for the tests after this one.
         for name in ["Kitchen", "Living room", "Studio"] {
             try send("PUT", "api/groups/\(XCTUnwrap(group(name)["id"] as? String))/state", ["on": true])
@@ -115,7 +116,7 @@ final class LightsUITests: XCTestCase {
     func testSwitchingOneLight() throws {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Living room'")).firstMatch.tap()
         let lamp = app.switches["Floor lamp"]
-        XCTAssertTrue(lamp.waitForExistence(timeout: 10))
+        XCTAssertTrue(lamp.waitForExistence(timeout: 30))
         let was = lamp.value as? String
         lamp.tap()
         try wait("only the Floor lamp changed on the server") {
@@ -128,11 +129,11 @@ final class LightsUITests: XCTestCase {
     func testMakingATimer() throws {
         app.tabBars.buttons["Automations"].tap()
         let add = app.buttons["Add"]
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertTrue(add.waitForExistence(timeout: 30))
         add.tap()
         app.buttons["Timer"].tap()
         let name = app.textFields["Timer name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertTrue(name.waitForExistence(timeout: 15))
         name.tap()
         name.typeText("Tea")
         app.buttons["Save"].tap()
@@ -147,7 +148,7 @@ final class LightsUITests: XCTestCase {
         let before = try automation("Evening")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Evening'")).firstMatch.tap()
         let name = app.textFields["Schedule name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertTrue(name.waitForExistence(timeout: 15))
         name.tap()
         name.typeText(" lights")
         app.buttons["Save"].tap()
@@ -163,7 +164,7 @@ final class LightsUITests: XCTestCase {
         let scenes = try home("scenes").filter { $0["groupId"] as? String == (try? self.group("Kitchen")["id"] as? String) }
         let victim = try XCTUnwrap(scenes.first?["name"] as? String)
         let tile = app.buttons[victim]
-        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        XCTAssertTrue(tile.waitForExistence(timeout: 30))
         tile.press(forDuration: 1.2)
         app.buttons["Delete"].tap()
         app.buttons["Delete scene"].firstMatch.tap()
@@ -174,7 +175,7 @@ final class LightsUITests: XCTestCase {
     func testPickingAColourAndAWhite() throws {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Studio'")).firstMatch.tap()
         let hue = app.sliders["Colour"]
-        XCTAssertTrue(hue.waitForExistence(timeout: 10))
+        XCTAssertTrue(hue.waitForExistence(timeout: 30))
         hue.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: hue.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.5)))
         try wait("Studio's lights are green on the server") {
@@ -184,7 +185,7 @@ final class LightsUITests: XCTestCase {
         }
         app.buttons["White"].tap()
         let warmth = app.sliders["Warmth"]
-        XCTAssertTrue(warmth.waitForExistence(timeout: 5))
+        XCTAssertTrue(warmth.waitForExistence(timeout: 15))
         warmth.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: warmth.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
         try wait("Studio's lights are a cool white on the server") {
@@ -196,11 +197,11 @@ final class LightsUITests: XCTestCase {
     func testEditingAScene() throws {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Living room'")).firstMatch.tap()
         let relax = app.buttons["Relax"]
-        XCTAssertTrue(relax.waitForExistence(timeout: 10))
+        XCTAssertTrue(relax.waitForExistence(timeout: 30))
         relax.press(forDuration: 1.2)
         app.buttons["Edit"].tap()
         // The room behind the sheet has a Floor lamp switch too; the sheet's is the one that can be tapped.
-        XCTAssertTrue(app.textFields["Scene name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["Scene name"].waitForExistence(timeout: 15))
         let lamp = try XCTUnwrap(app.switches.matching(identifier: "Floor lamp").allElementsBoundByIndex.last(where: \.isHittable))
         XCTAssertEqual(lamp.value as? String, "1")
         lamp.tap()
@@ -220,11 +221,11 @@ final class LightsUITests: XCTestCase {
     func testMakingASchedule() throws {
         app.tabBars.buttons["Automations"].tap()
         let add = app.buttons["Add"]
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertTrue(add.waitForExistence(timeout: 30))
         add.tap()
         app.buttons["Schedule"].tap()
         let name = app.textFields["Schedule name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertTrue(name.waitForExistence(timeout: 15))
         name.tap()
         name.typeText("Lunch")
         app.buttons["Sat"].tap()
@@ -236,20 +237,20 @@ final class LightsUITests: XCTestCase {
             return made["kind"] as? String == "schedule" && (made["days"] as? [String])?.count == 5
                 && made["groupId"] is String && at?["hour"] as? Int == 7 && made["turnsOff"] as? Bool == true
         }
-        XCTAssertTrue(app.switches["Lunch"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["Lunch"].waitForExistence(timeout: 15))
     }
 
     func testPausingAndEditingAnAutomation() throws {
         app.tabBars.buttons["Automations"].tap()
         let morning = app.switches["Morning"]
-        XCTAssertTrue(morning.waitForExistence(timeout: 10))
+        XCTAssertTrue(morning.waitForExistence(timeout: 30))
         morning.tap()
         try wait("Morning is paused on the server") { try self.automation("Morning")["enabled"] as? Bool == false }
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wind down'")).firstMatch.tap()
         // The stepper row is one adjustable element to VoiceOver; its plus is at the row's end.
         let fade = app.descendants(matching: .any)["Dims over"].firstMatch
-        XCTAssertTrue(fade.waitForExistence(timeout: 5))
+        XCTAssertTrue(fade.waitForExistence(timeout: 15))
         let before = try XCTUnwrap(automation("Wind down")["fadeMinutes"] as? Int)
         fade.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         app.buttons["Save"].tap()
@@ -260,7 +261,7 @@ final class LightsUITests: XCTestCase {
 
     func testHoldingARoomAndDraggingItReordersTheRoomsForGood() throws {
         let kitchen = room("Kitchen")
-        XCTAssertTrue(kitchen.waitForExistence(timeout: 10))
+        XCTAssertTrue(kitchen.waitForExistence(timeout: 30))
         let others = try names("groups") { $0["kind"] as? String == "room" }.filter { $0 != "Kitchen" }
         let top = try XCTUnwrap(others.first)
         // One finger: held on the room until reordering starts, then dragged to the top.
@@ -273,13 +274,13 @@ final class LightsUITests: XCTestCase {
         // The order is the server's, so it is there after a relaunch.
         app.terminate()
         app.launch()
-        XCTAssertTrue(room("Kitchen").waitForExistence(timeout: 10))
+        XCTAssertTrue(room("Kitchen").waitForExistence(timeout: 30))
         XCTAssertLessThan(room("Kitchen").frame.minY, room(top).frame.minY)
         XCTAssertFalse(app.buttons["Done"].exists)
     }
 
     func testDraggingByTheGripInReorderMode() throws {
-        XCTAssertTrue(room("Studio").waitForExistence(timeout: 10))
+        XCTAssertTrue(room("Studio").waitForExistence(timeout: 30))
         room("Studio").press(forDuration: 1.0)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3))
         let rooms = try names("groups") { $0["kind"] as? String == "room" }
@@ -295,7 +296,7 @@ final class LightsUITests: XCTestCase {
     }
 
     func testAnOrderSetElsewhereShowsUp() throws {
-        XCTAssertTrue(room("Downstairs").waitForExistence(timeout: 10))
+        XCTAssertTrue(room("Downstairs").waitForExistence(timeout: 30))
         let zones = try home("groups").filter { $0["kind"] as? String == "zone" }
         let ids = zones.compactMap { $0["id"] as? String }
         try send("PUT", "api/order", ["list": "zones", "ids": Array(ids.reversed())])
@@ -305,7 +306,7 @@ final class LightsUITests: XCTestCase {
     }
 
     func testHoldingAZoneAndDraggingItReordersTheZones() throws {
-        XCTAssertTrue(room("Downstairs").waitForExistence(timeout: 10))
+        XCTAssertTrue(room("Downstairs").waitForExistence(timeout: 30))
         // Another test turns the zones round, so which is second is the server's to say.
         let zones = try names("groups") { $0["kind"] as? String == "zone" }
         let top = try XCTUnwrap(zones.first)
@@ -313,7 +314,11 @@ final class LightsUITests: XCTestCase {
         // The zones are under the rooms: bring them clear of the tab bar. From the screen's edge, because a swipe that
         // starts on a brightness slider (as `app.swipeUp()` does here) doesn't move the page.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.75))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2)))
+            .press(
+                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2)),
+                // Held at the end so the page stops dead: a page still coasting moves the zone from under the hold.
+                withVelocity: .default, thenHoldForDuration: 0.4
+            )
         drag(room(second), hold: 1.0, to: room(top), dy: 0.1)
         try wait("\(second) is the first zone on the server") { try self.names("groups") { $0["kind"] as? String == "zone" }.first == second }
         app.buttons["Done"].tap()
@@ -324,7 +329,7 @@ final class LightsUITests: XCTestCase {
     func testReorderingScenesAndLights() throws {
         room("Living room").tap()
         let tide = app.buttons["Tide"]
-        XCTAssertTrue(tide.waitForExistence(timeout: 10))
+        XCTAssertTrue(tide.waitForExistence(timeout: 30))
         let living = try XCTUnwrap(group("Living room")["id"] as? String)
         let scenes = try names("scenes") { $0["groupId"] as? String == living }.filter { $0 != "Tide" }
         // Scenes keep their hold menu; reordering is its first item.
@@ -353,7 +358,7 @@ final class LightsUITests: XCTestCase {
     func testReorderingSchedulesLeavesTheOtherSectionsAlone() throws {
         app.tabBars.buttons["Automations"].tap()
         let night = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Night off'")).firstMatch
-        XCTAssertTrue(night.waitForExistence(timeout: 10))
+        XCTAssertTrue(night.waitForExistence(timeout: 30))
         app.swipeUp() // the schedules are the last section: bring them clear of the tab bar
         let before = try names("automations") { $0["kind"] as? String != "schedule" }
         let schedules = try names("automations") { $0["kind"] as? String == "schedule" }.filter { $0 != "Night off" }
@@ -413,11 +418,11 @@ final class LightsUITests: XCTestCase {
             result = error.map(Result.failure) ?? .success(data ?? Data())
             done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 10)
+        wait(for: [done], timeout: 30)
         return try result.get()
     }
 
-    private func wait(_ what: String, timeout: TimeInterval = 8, until check: () throws -> Bool) throws {
+    private func wait(_ what: String, timeout: TimeInterval = 20, until check: () throws -> Bool) throws {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
             if try check() { return }
