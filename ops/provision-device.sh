@@ -6,7 +6,7 @@
 # connection.json into its Keychain at its next launch and deletes it. LIGHTS_URL is the tailnet address.
 set -euo pipefail
 name=${1:?device name}; kind=${2:?ios or mac}
-host=${LIGHTS_DEPLOY_HOST:?the home server's ssh name}
+host=${LIGHTS_DEPLOY_HOST:?set it to the ssh name of the home server}
 url=${LIGHTS_URL:?the service address on the tailnet, e.g. https://<server>.<tailnet>.ts.net:8465}
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; chmod 700 "$tmp"
 ssh "$host" "python3 - '$name'" > "$tmp/token" <<'PY'

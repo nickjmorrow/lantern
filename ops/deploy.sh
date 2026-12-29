@@ -6,7 +6,7 @@
 # the owner's yes first (see CLAUDE.md).
 set -euo pipefail
 cd "${0:A:h}/.."
-host=${LIGHTS_DEPLOY_HOST:?the home server's ssh name}
+host=${LIGHTS_DEPLOY_HOST:?set it to the ssh name of the home server}
 port=${LIGHTS_TAILNET_PORT:-8465}
 scripts/py -W ignore -m unittest discover -s tests -t . >/dev/null 2>&1 || { echo "server tests fail"; exit 1; }
 rsync -az --delete --exclude '__pycache__' --exclude 'tests/' server ops "${host}:Projects/lights/"
